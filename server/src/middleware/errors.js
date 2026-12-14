@@ -52,8 +52,10 @@ export function errorHandler(err, req, res, next) {
     return res.status(httpError.status).json({ error: body });
   }
   // Jurnalizăm doar tipul erorii și ruta, nu corpul cererii (poate conține parole).
+  // Mesajele erorilor SQL pot conține fragmente din datele trimise; pentru ele scriem doar codul.
   if (!process.env.JEST_WORKER_ID) {
-    console.error(`[eroare] ${req.method} ${req.path}: ${err.name}: ${err.message}`);
+    const detail = err.name?.startsWith('Sequelize') ? err.parent?.code || 'eroare SQL' : err.message;
+    console.error(`[eroare] ${req.method} ${req.path}: ${err.name}: ${detail}`);
   }
   res.status(500).json({ error: { code: 'INTERNAL', message: 'A apărut o eroare pe server.' } });
 }

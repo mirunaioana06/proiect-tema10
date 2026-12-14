@@ -45,10 +45,18 @@ export function validateRequestFields(rawBody) {
   return { title, purpose: body.purpose, details: details.trim() };
 }
 
+// Caractere de control (inclusiv NUL). Constatare ZAP: un NUL în e-mail tăia interogarea SQLite → 500.
+const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
+
 export function validateLogin(rawBody) {
   const body = asObject(rawBody);
   if (typeof body.email !== 'string' || typeof body.password !== 'string' || !body.email || !body.password) {
     throw invalid([{ field: 'email/password', message: 'obligatorii' }], 400);
+  }
+  // Limite de bun-simț: 254 = lungimea maximă a unei adrese de e-mail; parola nu trece de 200.
+  if (body.email.length > 254 || body.password.length > 200
+    || CONTROL_CHARS.test(body.email) || body.password.includes('\u0000')) {
+    throw invalid([{ field: 'email/password', message: 'format invalid' }], 400);
   }
   return { email: body.email.trim().toLowerCase(), password: body.password };
 }

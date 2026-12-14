@@ -51,6 +51,25 @@ describe('autentificare, utilizator curent, deconectare', () => {
     await request(world.app).post('/api/auth/login').send(body).expect(400);
   });
 
+  // Regresie ZAP (2026-12-15): un octet NUL în e-mail tăia interogarea SQLite → 500 SQLITE_ERROR.
+  test.each([
+    ['NUL în e-mail', { email: 'a\u0000x@exemplu.test', password: PASSWORD }],
+    ['apostrof + NUL în e-mail', { email: "a'\u0000", password: PASSWORD }],
+    ['caracter de control în e-mail', { email: 'solicitant.a@exemplu.test\u0007', password: PASSWORD }],
+    ['e-mail mai lung de 254 de caractere', { email: `${'a'.repeat(250)}@exemplu.test`, password: PASSWORD }],
+    ['parolă mai lungă de 200 de caractere', { email: 'solicitant.a@exemplu.test', password: 'p'.repeat(201) }],
+  ])('%s → 400, nu 500, fără sesiune', async (_name, body) => {
+    const res = await request(world.app).post('/api/auth/login').send(body).expect(400);
+    expect(res.body.error.code).toBe('BAD_REQUEST');
+    expect(res.headers['set-cookie']).toBeUndefined();
+  });
+
+  test("injecție SQL clasică în e-mail (' OR '1'='1) → 401, ca orice e-mail inexistent", async () => {
+    const res = await request(world.app).post('/api/auth/login')
+      .send({ email: "x' OR '1'='1", password: 'oricare' }).expect(401);
+    expect(res.body.error.code).toBe('INVALID_CREDENTIALS');
+  });
+
   test('/me întoarce utilizatorul sesiunii, iar deconectarea invalidează sesiunea', async () => {
     const agent = request.agent(world.app);
     await agent.post('/api/auth/login').send({ email: 'evaluator.1@exemplu.test', password: PASSWORD }).expect(200);
