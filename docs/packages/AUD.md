@@ -1,6 +1,22 @@
 # Pachetul AUD – Jurnalizare și reconstrucție
 
-Stare: **M2 – implementat și demonstrat.** Decizia: `docs/adr/0001-audit-in-aceeasi-tranzactie.md`.
+Stare: **M3 – complet.** Implementat și demonstrat la M2; la M3, cronologia este afișată în interfață (doar administrator) și verificată prin E2E. Decizia: `docs/adr/0001-audit-in-aceeasi-tranzactie.md`.
+
+## Dovezi M3 (pe scurt)
+| Dovadă | Unde | Rezultat 2026-12-14 |
+|---|---|---|
+| Rollback când auditul eșuează (stare + decizie recitite din SQLite) | `server/__tests__/aud/audit.test.js` | trecut |
+| Editarea nu elimină decizii/motivări | același fișier | trecut |
+| Jurnal nemodificabil (rute, hook-uri, triggere SQLite) | același fișier; `npm run check:idor` (`DELETE` pe jurnal → 404) | trecut |
+| Cronologia completă, în ordine, **în interfață** | `server/e2e/flow.e2e.test.js`, pasul 7: 9 evenimente în ordinea exactă | trecut |
+| Istoric coerent pentru toate cele 240 de cereri seed | `__tests__/integration/seed.test.js` | trecut |
+| Cronologie reală din seed, în browser | ca admin, `/cereri/6` („[DEMO] Cerere aprobată, cu clarificare”) → secțiunea „Jurnal de audit” | vezi scenariul de prezentare |
+
+### Limitele integrității jurnalului
+- Nu există lanț de hash-uri sau semnătură: cine are acces la fișierul `.sqlite` poate șterge triggerele și modifica rânduri.
+- Ordinea e garantată de `id`; momentul (`at`) depinde de ceasul serverului.
+- Refuzurile se jurnalizează în afara tranzacției și se pot pierde dacă scrierea lor eșuează.
+- Calculul datei de ridicare (după `COMMIT`) nu produce un eveniment de audit separat; data apare în detaliul cererii.
 
 ## Cerința (01-architectural-challenges.md + tema 10)
 - Evenimentele importante se înregistrează cu **actor, moment, obiect, acțiune, rezultat**.

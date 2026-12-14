@@ -23,6 +23,18 @@ describe('GET /api/health', () => {
   });
 });
 
+describe('antete de securitate', () => {
+  test('sunt prezente pe API, fără X-Powered-By', async () => {
+    const res = await request(app).get('/api/health');
+    expect(res.headers['content-security-policy']).toMatch(/default-src 'self'/);
+    expect(res.headers['content-security-policy']).toMatch(/frame-ancestors 'none'/);
+    expect(res.headers['x-content-type-options']).toBe('nosniff');
+    expect(res.headers['x-frame-options']).toBe('DENY');
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(res.headers['x-powered-by']).toBeUndefined();
+  });
+});
+
 describe('rute inexistente', () => {
   test('răspund cu eroare JSON consecventă', async () => {
     const res = await request(app).get('/api/nu-exista');

@@ -1,0 +1,96 @@
+{
+  "environment": {
+    "date": "2026-12-14T21:51:04.774Z",
+    "node": "v26.14.0",
+    "os": "Windows_NT 10.0.26300",
+    "cpu": "13th Gen Intel(R) Core(TM) i7-13620H",
+    "cores": 16,
+    "ramGb": 15.7,
+    "warmupSeconds": 10,
+    "measureSeconds": 60
+  },
+  "objectives": {
+    "readP95Ms": 500,
+    "writeP95Ms": 1000,
+    "maxErrorRate": 0.01
+  },
+  "results": [
+    {
+      "users": 1,
+      "thinkMs": 1000,
+      "requests": 59,
+      "rps": 1,
+      "p50": 5.6,
+      "p95": 10.9,
+      "readP95": 7.7,
+      "writeP95": 17.3,
+      "errorRate": 0,
+      "mix": {
+        "listare": 41,
+        "consultare": 9,
+        "ciornă nouă": 9
+      },
+      "cpuPercent": 0.6,
+      "workingSetMb": 68.3,
+      "meetsObjectives": true
+    },
+    {
+      "users": 5,
+      "thinkMs": 1000,
+      "requests": 295,
+      "rps": 4.9,
+      "p50": 9,
+      "p95": 14.7,
+      "readP95": 13.3,
+      "writeP95": 19.6,
+      "errorRate": 0,
+      "mix": {
+        "listare": 200,
+        "consultare": 71,
+        "ciornă nouă": 24
+      },
+      "cpuPercent": 1.7,
+      "workingSetMb": 85,
+      "meetsObjectives": true
+    },
+    {
+      "users": 10,
+      "thinkMs": 1000,
+      "requests": 592,
+      "rps": 9.9,
+      "p50": 11.5,
+      "p95": 18,
+      "readP95": 17.3,
+      "writeP95": 35.2,
+      "errorRate": 0,
+      "mix": {
+        "listare": 419,
+        "consultare": 116,
+        "ciornă nouă": 57
+      },
+      "cpuPercent": 2.8,
+      "workingSetMb": 94.2,
+      "meetsObjectives": true
+    },
+    {
+      "users": 10,
+      "thinkMs": 0,
+      "exploratory": true,
+      "requests": 35689,
+      "rps": 594.8,
+      "p50": 13.7,
+      "p95": 29.3,
+      "readP95": 25.9,
+      "writeP95": 45.5,
+      "errorRate": 0,
+      "mix": {
+        "listare": 24845,
+        "consultare": 7221,
+        "ciornă nouă": 3623
+      },
+      "cpuPercent": 120.2,
+      "workingSetMb": 131.2,
+      "meetsObjectives": true
+    }
+  ]
+}

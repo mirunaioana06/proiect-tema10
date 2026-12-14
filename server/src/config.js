@@ -47,5 +47,10 @@ export const config = {
   uploadDir: uploadDir(),
   sessionSecret: sessionSecret(),
   cookieSecure: process.env.COOKIE_SECURE === 'true',
+  // În teste serviciul extern e oprit implicit; testele îl îndreaptă spre un simulator local.
+  // HOLIDAYS_API_URL=off dezactivează apelul (folosit la testul de încărcare).
+  holidaysApiUrl: isTest ? process.env.TEST_HOLIDAYS_API_URL || null
+    : process.env.HOLIDAYS_API_URL === 'off' ? null
+      : process.env.HOLIDAYS_API_URL || 'https://date.nager.at/api/v3',
   clientDist: path.resolve(serverDir, '..', 'client', 'dist'),
 };

@@ -11,12 +11,17 @@
     "dev": "node --watch src/server.js",
     "seed": "node scripts/seed.js",
     "demo": "node scripts/demo-m2.js",
+    "check:holidays": "node scripts/check-holidays.js",
+    "check:idor": "node scripts/idor-check.js",
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
-    "coverage": "node --experimental-vm-modules node_modules/jest/bin/jest.js --coverage"
+    "coverage": "node --experimental-vm-modules node_modules/jest/bin/jest.js --coverage",
+    "e2e": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config e2e/jest.config.js --runInBand",
+    "load": "node load/run-load.js"
   },
   "jest": {
     "testEnvironment": "node",
     "transform": {},
+    "testPathIgnorePatterns": ["/node_modules/", "/e2e/"],
     "coverageProvider": "v8",
     "collectCoverageFrom": [
       "src/**/*.js",
@@ -32,6 +37,7 @@
   },
   "devDependencies": {
     "jest": "^30.5.2",
+    "puppeteer-core": "^26.1.0",
     "supertest": "^7.3.2"
   },
   "allowScripts": {

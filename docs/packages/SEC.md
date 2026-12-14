@@ -1,76 +1,95 @@
 # Pachetul SEC – Evaluarea securității
 
-Stare: **M2 – testele de autorizare (IDOR) sunt implementate și trec. Scanarea OWASP ZAP este nerulată (M3).**
+> **Stare la predarea M3: INCOMPLET.** Scanarea OWASP ZAP **nu a fost rulată**: ZAP și Java nu sunt instalate pe calculatorul de lucru. Verificările de autorizare (IDOR), automate și pe instanța pornită, sunt complete. Pașii rămași sunt în secțiunea 5.
 
-## Ce există la M2
-- `server/__tests__/security/authorization.test.js` (34 de teste, toate trecute la 2026-12-14): scenariile S1–S10, accesul fără autentificare, evaluatorul nerepartizat, vechiul evaluator, clarificarea altei cereri, câmpurile interzise și decizia dublată (inclusiv 5 cereri simultane).
-- După fiecare refuz, testele verifică și că datele din SQLite au rămas neschimbate.
-- Conturi sintetice: în teste, `solicitant.a`/`solicitant.b`, `evaluator.1/2/3` și `admin` (`@exemplu.test`); în seed, `solicitant1/2`, `evaluator1/2` și `admin`.
-- `npm audit --omit=dev` (rulat la M1): `tar` (high), venit prin `sqlite3` și folosit doar la instalarea modulului nativ. Triere în M3.
-
-## Nerulat la M2: scanarea ZAP
-Motiv: OWASP ZAP nu este instalat pe calculator, iar etapa este programată pentru M3, pe build-ul de producție. Pașii de reproducere, după instalarea ZAP de pe site-ul oficial (identificatorul winget nu a fost verificat; căutați cu `winget search ZAP`), din folderul proiectului:
-
-```powershell
-npm --prefix client run build
-```
-
-```powershell
-$env:NODE_ENV="production"; $env:SESSION_SECRET="secret-local-pentru-scanare"; npm --prefix server start
-```
-
-În ZAP: Automated Scan → URL `http://localhost:3000` → Traditional + AJAX spider → Attack. Apoi Report → Generate Report (HTML) în `docs/packages/zap/`.
-
-## Domeniul (scope)
-
-- Țintă: **exclusiv** instanța locală proprie, `http://localhost:3000` (build de producție servit de Express), cu baza de date seed sintetică.
+## 1. Domeniul (scope)
+- Țintă: **exclusiv** instanța locală proprie, `http://localhost:3000` (build de producție servit de Express), cu baza seed sintetică.
 - Conturi: doar conturile sintetice din seed (`@exemplu.test`).
-- În afara domeniului: `date.nager.at` (nu se scanează și nu se încarcă) și orice alt host.
+- **Excluse**: `date.nager.at` și orice alt host. Pentru scanare, serverul se pornește cu `HOLIDAYS_API_URL=off`, ca nicio aprobare să nu genereze trafic extern.
 
-## Plan de verificare
+## 2. De ce verificăm și dreptul asupra obiectului, nu doar rolul
+Rolul spune *ce fel* de utilizator este cineva. Nu spune dacă are voie la *această* cerere. Cu verificare doar pe rol:
+- orice solicitant ar putea citi cererea altuia schimbând `id`-ul (IDOR);
+- orice evaluator ar putea decide orice etapă.
 
-| Pas | Instrument | Ce facem | Când |
+De aceea, fiecare operație trece prin:
+1. `requireRole` (rută);
+2. `findVisibleRequest` (obiect; 404 dacă nu e vizibil);
+3. `checkTransition` (evaluator desemnat pe etapa curentă, proprietar, stare).
+
+Detalii: `docs/adr/0002-autorizare-rol-si-obiect.md`.
+
+## 3. Rezultate automate (Jest + Supertest)
+`server/__tests__/security/authorization.test.js` are 34 de teste, toate trecute la 2026-12-14. Fiecare refuz verifică și că datele din SQLite au rămas neschimbate.
+
+| # | Actor | Operație | Rezultat așteptat și obținut |
 |---|---|---|---|
-| 1 | teste Jest + Supertest | matrice de autorizare: fiecare rută × fiecare rol × obiect propriu/străin | M2 |
-| 2 | manual (browser DevTools, Thunder Client – curs 09 s23) | IDOR: schimbăm `id` în URL/cerere cu cele ale altui solicitant; atașamente; decizie de evaluator nerepartizat | M2–M3 |
-| 3 | OWASP ZAP – scanare pasivă (spider + AJAX spider) | antete, cookie-uri, divulgare de informații | M3 |
-| 4 | OWASP ZAP – scanare activă autentificată (context cu login pe `/api/auth/login`) | injecții, XSS reflectat, path traversal în descărcări | M3 |
-| 5 | triere | fiecare alertă: reală / fals pozitiv / acceptată, cu motivare | M3 |
-| 6 | remediere + **repetarea** testelor și a scanării | raport înainte/după | M3 |
+| S1 | solicitant A | citire cerere B | 404, fără date din cerere |
+| S2 | A | descărcarea fișierului lui B | 404, fără octeți PDF |
+| S3 | A | fișierul lui B prin cererea lui A | 404 |
+| S4 | A | editare/atașare/depunere pe cererea lui B | 404, rândul lui B identic |
+| S5 | A | listă + total | doar cererile lui A |
+| S6 | evaluator nerepartizat | citire, decizie, clarificare | 404, nicio decizie |
+| S7 | evaluatorul etapei 2 / fostul evaluator | decizie pe etapa greșită | 409 `STAGE_MISMATCH` / 403 `NOT_ASSIGNED` |
+| S8 | administrator | decizie, clarificare, editare | 403 |
+| S9 | A | `status`, `applicantId`, `currentStage`, `role`, `id` în corp | 422, nimic modificat |
+| S10 | solicitant / evaluator | citirea jurnalului | 403 |
+| — | oricine | clarificarea altei cereri | 404 |
+| — | dublu-clic | 5 decizii simultane | exact un 201 |
 
-Scenarii IDOR obligatorii (două conturi de solicitant A și B, evaluatori R1 la etapa 1, R2 la etapa 2, R3 nerepartizat):
+Testele E2E (`server/e2e/flow.e2e.test.js`) verifică în plus, prin browser, că o cerere respinsă refuză editarea chiar dacă interfața este ocolită (`fetch` direct → 409).
 
-| # | Actor | Operație | Rezultat așteptat |
-|---|---|---|---|
-| S1 | A | `GET /api/requests/{cerereB}` | 404 |
-| S2 | A | `GET /api/requests/{cerereB}/attachments/{att}` | 404, fără octeți din fișier |
-| S3 | A | `GET /api/requests/{cerereA}/attachments/{attB}` (atașament al lui B sub cererea lui A) | 404 |
-| S4 | A | `PUT /api/requests/{cerereB}` | 404, datele lui B neschimbate |
-| S5 | A | `GET /api/requests` | `total` numără doar cererile lui A |
-| S6 | R3 | `POST /api/requests/{x}/decisions` | 404 (nu vede cererea), stare neschimbată |
-| S7 | R2 / R1 | R2 trimite decizie pentru etapa 1, deja încheiată; R1 trimite decizie pentru etapa 2 | R2: 409 `STAGE_MISMATCH`; R1: 403 `NOT_ASSIGNED`; stare neschimbată |
-| S8 | ADMIN | `POST .../decisions` | 403 |
-| S9 | A | `POST /api/requests` cu `status:"APROBATA"`, `applicantId: B` | **422** „câmp nepermis”; nu se creează nimic (schimbat în M2: refuz explicit, nu ignorare) |
-| S10 | APPLICANT | `GET /api/requests/{id}/audit` | 403 |
+## 4. Verificare pe instanța pornită (efectuată de agentul AI, nu de un student)
+Scriptul `server/scripts/idor-check.js` rulează pe serverul de dezvoltare pornit, cu conturile demo din seed:
+- trimite 10 cereri neautorizate (S1–S4, S6, S8–S10, plus `DELETE` pe jurnal);
+- calculează o **amprentă SHA-256** a tabelelor `requests`, `attachments`, `assignments`, `clarifications` și `decisions`, citite direct din fișierul SQLite, înainte și după.
 
-Fiecare scenariu devine un test de regresie în `server/__tests__/security/`.
+Rezultat la 2026-12-14: **10/10 OK**, amprenta `d0a343a4d723b02e` identică înainte și după. Reproducere, cu serverul pornit și seed-ul rulat:
 
-## Alternative pentru autorizare
+```powershell
+npm --prefix server run check:idor
+```
 
-| Varianta | Descriere | Problema |
-|---|---|---|
-| A. Doar rolul | `requireRole('REVIEWER')` pe ruta de decizie | orice evaluator poate decide orice cerere – exact IDOR-ul pe care tema îl interzice |
-| **B. Rol + acces la obiect (aleasă)** | `requireRole` în rută + în serviciu: încărcarea obiectului prin `findVisibleRequest(actor, id)` + verificarea repartizării pentru etapă | puțin mai mult cod; trebuie aplicată la fiecare rută (de aceea avem matricea de teste) |
+Verificare în browser (aceeași dată, panoul de browser al aplicației, cont `solicitant1`):
+- adresa `/cereri/9` (cerere a lui `solicitant2`) a afișat „Elementul nu există sau nu aveți acces la el.”;
+- `/raport` a afișat „Acces refuzat”.
 
-Experiment planificat: testul S6/S7 rulat pe o variantă care verifică doar rolul (o funcție de test, nu o rută de producție) arată că decizia trece; pe varianta B, testul arată 403/404.
+**Verificări manuale de securitate făcute de studenți: de completat de autori** (nu există încă).
 
-## Riscuri cunoscute înainte de scanare
+## 5. OWASP ZAP – NERULAT
+**Motiv**: ZAP nu este instalat, iar ZAP cere Java, care de asemenea lipsește. Instalarea nu a fost făcută fără acordul explicit al utilizatorului.
 
+**Pașii de reproducere**, din folderul proiectului:
+1. Instalați ZAP de pe site-ul oficial (zaproxy.org), care cere Java 17+. Identificatorul winget nu a fost verificat; căutați cu `winget search ZAP`.
+2. Pregătiți instanța:
+   ```powershell
+   npm --prefix client run build
+   ```
+   ```powershell
+   npm --prefix server run seed -- --reset
+   ```
+   ```powershell
+   $env:NODE_ENV="production"; $env:HOLIDAYS_API_URL="off"; npm --prefix server start
+   ```
+   `SESSION_SECRET` trebuie completat în `.env`.
+3. În ZAP: Automated Scan → `http://localhost:3000` → Traditional spider + AJAX spider → Attack. Pentru zona autentificată: Context → Authentication „JSON-based”, URL `http://localhost:3000/api/auth/login`, corp `{"email":"{%username%}","password":"{%password%}"}`, utilizator `solicitant1@exemplu.test`.
+4. Report → Generate Report (HTML) → `docs/packages/zap/zap-inainte.html`. Verificați că raportul nu conține cookie-uri de sesiune; dacă le conține, înlocuiți-le cu `[REDACTAT]`.
+5. Triere în tabelul de mai jos, remedieri, apoi a doua scanare → `zap-dupa.html`.
+
+| Alertă ZAP | Risc | Decizie (reală / fals pozitiv / acceptată) | Remediere | Verificare după |
+|---|---|---|---|---|
+| _(de completat după scanare)_ | | | | |
+
+## 6. Întăriri aplicate preventiv (nu sunt remedieri ale unor alerte ZAP)
+Pentru că scanarea n-a rulat, următoarele **nu** sunt „constatări confirmate”. Sunt antete pe care scanerele le semnalează de obicei, adăugate în `server/src/app.js` și verificate de `__tests__/health.test.js`:
+- `Content-Security-Policy` (`default-src 'self'`, `frame-ancestors 'none'`, `object-src 'none'`);
+- `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Cross-Origin-Opener-Policy: same-origin`;
+- `Cache-Control: no-store` pe `/api/*`; `X-Powered-By` eliminat.
+
+## 7. Riscuri cunoscute și limite
 - `MemoryStore` pentru sesiuni (fără persistență, un singur proces).
-- Lipsa limitării încercărilor de autentificare (rate limiting) – de analizat în triere.
-- CSRF: `sameSite=lax` blochează cookie-ul la POST cross-site; `multipart/form-data` poate fi trimis de un formular extern, dar fără cookie cross-site. Verificăm în M3.
-- Antetele de securitate (CSP, `X-Content-Type-Options`, `X-Frame-Options`) lipsesc în M1. Ne așteptăm ca ZAP să le semnaleze.
-
-## Limitele scanării automate
-
-ZAP nu înțelege regulile de business (cine e desemnat pe etapă). De aceea verificările IDOR sunt manuale și automatizate în Jest, nu lăsate pe seama scanerului.
+- Nu există limitarea încercărilor de autentificare (rate limiting).
+- CSRF: `SameSite=Lax` blochează cookie-ul la POST-uri cross-site. Nu există token anti-CSRF.
+- Fișierele încărcate nu sunt scanate antivirus. Se verifică doar tipul, semnătura și dimensiunea.
+- `npm audit`: `tar` (prin `sqlite3`, folosit doar la instalare) și `glob` (prin `jest`, unealtă de dezvoltare). Neremediate, ca să nu forțăm versiuni incompatibile (`--force`).
+- Scanarea automată nu înțelege regulile de business. Verificările IDOR rămân teste dedicate, nu sarcina ZAP.

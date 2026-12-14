@@ -17,10 +17,26 @@ function logRequests(req, res, next) {
   next();
 }
 
+// Antete de securitate scrise manual (fără helmet): puține, fiecare cu un rost explicabil.
+function securityHeaders(req, res, next) {
+  res.set({
+    // Pagina poate încărca scripturi, stiluri și conexiuni doar de pe propria origine.
+    'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+    'X-Content-Type-Options': 'nosniff', // browserul nu „ghicește” alt tip de fișier
+    'X-Frame-Options': 'DENY', // aplicația nu poate fi încadrată într-un iframe străin
+    'Referrer-Policy': 'no-referrer',
+    'Cross-Origin-Opener-Policy': 'same-origin',
+  });
+  // Răspunsurile API conțin date personale (sintetice): nu se păstrează în cache.
+  if (req.path.startsWith('/api/')) res.set('Cache-Control', 'no-store');
+  next();
+}
+
 export function createApp() {
   const app = express();
   app.disable('x-powered-by');
   if (!config.isTest) app.use(logRequests);
+  app.use(securityHeaders);
   app.use(express.json({ limit: '100kb' }));
 
   // Sesiune pe server, identificată printr-un cookie (curs 08, slide-urile 28–29).

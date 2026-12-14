@@ -11,6 +11,7 @@ import {
   Assignment, Attachment, Clarification, Decision, Request, User,
 } from '../models/index.js';
 import { findVisibleRequest } from './access.js';
+import { suggestPickupDate } from './holidays.js';
 import { recordAudit, recordRefusal } from './audit.js';
 
 export const MAX_ATTACHMENTS = 5;
@@ -174,7 +175,17 @@ export function answerClarification(actor, requestId, clarificationId, { answer 
   });
 }
 
-export function decide(actor, requestId, { stage, outcome, reason }, options = {}) {
+export async function decide(actor, requestId, input, options = {}) {
+  const request = await recordDecision(actor, requestId, input, options);
+  if (request.status === 'APROBATA') {
+    // După COMMIT, în afara tranzacției: dacă serviciul extern cade, aprobarea rămâne valabilă.
+    const pickup = await suggestPickupDate(request.decidedAt);
+    if (pickup) await Request.update({ suggestedPickupDate: pickup }, { where: { id: request.id } });
+  }
+  return request;
+}
+
+function recordDecision(actor, requestId, { stage, outcome, reason }, options = {}) {
   return runTransition({
     actor, requestId, action: 'DECIDE', input: { stage, outcome, reason }, ...options,
     apply: async ({ request, transaction, now, verdict }) => {

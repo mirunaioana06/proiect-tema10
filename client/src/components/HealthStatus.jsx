@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { apiGet } from '../api.js';
+import { api } from '../api.js';
 
 // Trei stări de afișare: încărcare, eroare, rezultat.
 export default function HealthStatus() {
@@ -11,7 +11,7 @@ export default function HealthStatus() {
     setLoading(true);
     setError('');
     try {
-      setHealth(await apiGet('/health'));
+      setHealth(await api('/health'));
     } catch (err) {
       setHealth(null);
       setError(err.message || 'Serverul nu răspunde.');
