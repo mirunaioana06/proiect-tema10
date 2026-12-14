@@ -38,6 +38,8 @@ Exemplu ales pentru implementare: **cereri studențești pentru eliberarea unei 
 - Atașamente: PDF, PNG, JPEG; maximum 2 MB fiecare; maximum 5 per cerere.
 - API extern: Nager.Date (sărbători legale România), apelat de server.
 - Un utilizator are un singur rol.
+- Același evaluator **poate** fi repartizat pe ambele etape (fișa nu cere separarea). E o alegere de simplitate, notată ca limită.
+- Date demo: 2 solicitanți, 2 evaluatori, 1 administrator și 240 de cereri (seed reproductibil).
 
 ## 2. Roluri
 
@@ -58,22 +60,25 @@ Exemplu ales pentru implementare: **cereri studențești pentru eliberarea unei 
 | # | Stare inițială | Acțiune | Actor | Condiții verificate pe server | Stare rezultată | Eveniment de audit |
 |---|---|---|---|---|---|---|
 | T1 | — | Creare | Solicitant | rol `APPLICANT`; câmpuri valide | `CIORNA` (etapă `null`) | `CERERE_CREATA` |
-| T2 | `CIORNA` | Editare | Solicitant | proprietar; doar câmpurile editabile | `CIORNA` | `CERERE_EDITATA` |
-| T3 | `CIORNA` | Atașare document | Solicitant | proprietar; tip PDF/PNG/JPEG; ≤2 MB; ≤5 fișiere | `CIORNA` | `ATASAMENT_ADAUGAT` |
-| T4 | `CIORNA` | Depunere | Solicitant | proprietar; câmpuri complete; ≥1 atașament | `DEPUSA`, etapă `DOCUMENTE` | `CERERE_DEPUSA` |
-| T5 | `DEPUSA` | Repartizare pentru etapa curentă | Administrator | rol `ADMIN`; evaluatorul are rol `REVIEWER`; etapa nedecisă | `IN_EVALUARE` | `EVALUATOR_REPARTIZAT` + schimbare de stare |
-| T5b | orice stare nefinală | Repartizare pentru o etapă viitoare sau înlocuirea evaluatorului | Administrator | ca la T5; etapa nedecisă | neschimbată | `EVALUATOR_REPARTIZAT` |
+| T2 | `CIORNA` sau `CLARIFICARI_SOLICITATE` | Editare | Solicitant | proprietar; doar `title`, `purpose`, `details` (orice alt câmp → 422) | neschimbată | `CERERE_EDITATA` |
+| T3 | `CIORNA` sau `CLARIFICARI_SOLICITATE` | Atașare document | Solicitant | proprietar; tip PDF/PNG/JPEG verificat și prin semnătură; ≤2 MB; ≤5 fișiere | neschimbată | `ATASAMENT_ADAUGAT` |
+| T4 | `CIORNA` | Depunere | Solicitant | proprietar; detalii ≥10 caractere; ≥1 atașament | `DEPUSA`, etapă `DOCUMENTE` | `CERERE_DEPUSA` |
+| T5 | `DEPUSA` | Repartizare pentru etapa curentă | Administrator | rol `ADMIN`; `stage` trimis = etapa curentă; evaluatorul are rol `REVIEWER`; nu există deja repartizare pe etapă | `IN_EVALUARE` | `EVALUATOR_REPARTIZAT` (cu stările înainte/după) |
 | T6 | `IN_EVALUARE` | Cerere de clarificări | Evaluator | desemnat pentru etapa curentă; `stage` din cerere = etapa curentă; întrebare nevidă | `CLARIFICARI_SOLICITATE` (aceeași etapă) | `CLARIFICARE_SOLICITATA` |
 | T7 | `CLARIFICARI_SOLICITATE` | Răspuns la clarificări (opțional editare/atașare înainte) | Solicitant | proprietar; există o clarificare deschisă; răspuns nevid | `IN_EVALUARE` (**aceeași etapă**) | `CLARIFICARE_RASPUNSA` |
-| T8 | `IN_EVALUARE`, etapă `DOCUMENTE` | Aprobare motivată | Evaluator | desemnat pentru `DOCUMENTE`; `stage` trimis = `DOCUMENTE`; motivare ≥10 caractere; nicio decizie anterioară pe etapă | etapă `DECIZIE_FINALA`; stare `IN_EVALUARE` dacă există deja repartizare pentru etapa finală, altfel `DEPUSA` | `ETAPA_APROBATA` |
+| T8 | `IN_EVALUARE`, etapă `DOCUMENTE` | Aprobare motivată | Evaluator | desemnat pentru `DOCUMENTE`; `stage` trimis = `DOCUMENTE`; motivare ≥10 caractere; nicio decizie anterioară pe etapă | etapă `DECIZIE_FINALA`, stare `DEPUSA` (așteaptă o repartizare nouă; vechea repartizare rămâne în istoric, dar nu dă drept de decizie) | `ETAPA_APROBATA` |
 | T9 | `IN_EVALUARE`, etapă `DECIZIE_FINALA` | Aprobare motivată | Evaluator | desemnat pentru `DECIZIE_FINALA`; restul ca la T8 | `APROBATA` | `CERERE_APROBATA` |
 | T10 | `IN_EVALUARE`, orice etapă | Respingere motivată | Evaluator | desemnat pentru etapa curentă; `stage` = etapa curentă; motivare ≥10 caractere | `RESPINSA` | `CERERE_RESPINSA` |
 | T11 | `APROBATA` sau `RESPINSA` | orice modificare | oricine | — | **refuz 409**, starea rămâne | `OPERATIE_REFUZATA` (vezi AUD) |
 
+**Modificări față de M1** (după cerințele M2): T5b a fost eliminată. Repartizarea se face doar pentru etapa curentă, în starea `DEPUSA`, deci după aprobarea etapei 1 cererea rămâne mereu `DEPUSA` până la o repartizare nouă. Câmpurile interzise din formular sunt **refuzate** cu 422, nu ignorate.
+
+Ordinea verificărilor în `checkTransition` (`server/src/domain/workflow.js`): rol (403) → stare finală (409) → etapa trimisă = etapa curentă (409) → proprietar / evaluator desemnat (403) → starea de pornire (409) → conținutul (422).
+
 Reguli suplimentare:
 - Starea și rolul **nu** se acceptă din formular. Serverul calculează starea următoare din tabel; rolul vine din sesiune.
 - Câmpul `stage` trimis la decizie protejează la **retrimitere**. Dacă aprobarea etapei 1 este retrimisă după ce cererea a trecut la etapa 2, `stage` nu mai corespunde și serverul răspunde 409. Constrângerea `UNIQUE(requestId, stage)` pe tabela `decisions` oprește în baza de date o a doua decizie pe aceeași etapă.
-- După aprobarea finală, serverul încearcă să calculeze prima zi lucrătoare de ridicare. Dacă serviciul extern nu răspunde, aprobarea rămâne valabilă și data sugerată rămâne goală.
+- După aprobarea finală, serverul încearcă să calculeze prima zi lucrătoare de ridicare. Dacă serviciul extern nu răspunde, aprobarea rămâne valabilă și data sugerată rămâne goală. **Se implementează în M3**: coloana `suggestedPickupDate` există, dar rămâne `null` în M2.
 
 ### 3.2 Invariante critice (protejate pe server și în baza de date)
 
@@ -84,8 +89,10 @@ Reguli suplimentare:
 | INV-3 | Editarea nu șterge decizii, motivări sau clarificări | ele stau în tabele separate; ruta de editare scrie doar `title`, `purpose`, `details`; `decisions` și `audit_events` nu au rute de modificare |
 | INV-4 | Schimbarea de stare și auditul se scriu împreună sau deloc | aceeași tranzacție Sequelize |
 | INV-5 | Stările finale nu mai acceptă modificări | funcția de reguli (409) |
-| INV-6 | Jurnalul de audit nu poate fi modificat sau șters | fără rute de scriere; hook-uri Sequelize; trigger SQLite `BEFORE UPDATE/DELETE` |
-| INV-7 | Solicitantul accesează doar cererile și fișierele proprii | filtrare după `applicantId` în interogare + verificare la descărcare |
+| INV-6 | Jurnalul de audit (și deciziile) nu pot fi modificate sau șterse | fără rute de scriere; hook-uri Sequelize; trigger SQLite `BEFORE UPDATE/DELETE` pe `audit_events` și `decisions` |
+| INV-7 | Solicitantul accesează doar cererile și fișierele proprii | `findVisibleRequest` (404 pentru obiecte străine) + atașamentul căutat după `id` **și** `requestId` |
+
+Testele care demonstrează fiecare invariantă: `docs/testing.md`, secțiunea „Trasabilitate”.
 
 ## 4. Fluxuri și criterii de acceptare
 
@@ -113,7 +120,7 @@ Reguli suplimentare:
 
 - **AC3.1** Dat fiind un evaluator autentificat, când deschide lista, atunci vede doar cererile la care este repartizat, iar totalul paginării numără doar aceste cereri.
 - **AC3.2** Dată fiind o cerere „În evaluare” la etapa lui, când cere clarificări cu o întrebare, atunci starea devine „Clarificări solicitate”.
-- **AC3.3** Dată fiind etapa „Verificarea documentelor”, când evaluatorul desemnat aprobă motivat, atunci cererea trece la „Decizia finală”. Starea devine „În evaluare” dacă etapa finală are deja evaluator, altfel „Depusă”.
+- **AC3.3** Dată fiind etapa „Verificarea documentelor”, când evaluatorul desemnat aprobă motivat, atunci cererea trece la „Decizia finală” în starea „Depusă” și așteaptă o repartizare nouă. Vechiul evaluator nu poate decide etapa finală (403).
 - **AC3.4** Dată fiind etapa „Decizia finală”, când evaluatorul desemnat aprobă motivat, atunci starea devine „Aprobată”.
 - **AC3.5** Dată fiind o decizie fără motivare sau cu motivare sub 10 caractere, când este trimisă, atunci serverul răspunde 422 și nu se schimbă nimic.
 - **AC3.6** Dat fiind un evaluator care nu este desemnat pentru etapa curentă, când încearcă să decidă, atunci primește 403 sau 404, iar starea, deciziile și jurnalul de stare rămân neschimbate.

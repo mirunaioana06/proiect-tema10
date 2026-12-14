@@ -1,27 +1,39 @@
 # ADR 0001 – Auditul se scrie în aceeași tranzacție cu schimbarea de stare
 
-- Stare: **Propus (M1)**. Experimentul este **nerulat**. Se completează în M2.
+- Stare: **Acceptat (M2)**. Experimentul a fost rulat pe 2026-12-14.
 - Pachet: AUD
 
 ## Problema
-Tema 10 cere ca auditul să se producă împreună cu schimbarea de stare. Dacă cele două scrieri sunt independente, un eșec între ele lasă o cerere schimbată fără urmă în jurnal.
+Tema 10 cere: „auditul se produce împreună cu schimbarea de stare”. O aprobare scrie trei lucruri: decizia (`decisions`), noua stare (`requests`) și evenimentul (`audit_events`). Dacă ele sunt scrieri independente și una eșuează la mijloc, rămâne o cerere aprobată fără urmă în jurnal, sau un jurnal care descrie ceva ce nu s-a întâmplat.
 
 ## Alternative
-1. Scriere în aceeași tranzacție Sequelize.
-2. Scriere separată (întâi starea, apoi auditul).
-3. Hook `afterUpdate` pe model.
-4. Trigger SQLite.
-
-Detalii și compromisuri: `docs/packages/AUD.md`.
+| # | Varianta | Pe scurt |
+|---|---|---|
+| A | Aceeași tranzacție Sequelize | toate scrierile primesc `{ transaction }`; eroare oriunde → ROLLBACK |
+| B | Scrieri separate | întâi starea, apoi auditul |
+| C | Hook `afterUpdate` pe `Request` | auditul se scrie automat, dar hook-ul nu cunoaște actorul și motivul |
+| D | Trigger SQLite care inserează auditul | independent de cod, dar fără actor și cu SQL specific |
 
 ## Alegerea
-Varianta 1. Serviciul deschide `sequelize.transaction(async (t) => …)` și transmite `{ transaction: t }` la toate scrierile, inclusiv la `AuditEvent.create`.
+**A.** `runTransition()` din `server/src/services/workflowService.js` este singurul drum prin care se schimbă o cerere: `sequelize.transaction(async (transaction) => { … Decision.create(…, {transaction}); request.save({transaction}); recordAudit(…, transaction); })`.
 
-## Experiment (planificat)
-Test de integrare: `jest.spyOn(AuditEvent, 'create')` aruncă o eroare la aprobare. Se verifică răspunsul 500 și faptul că `status`, `decisions` și `audit_events` sunt neschimbate. Același scenariu pe varianta 2 trebuie să arate o stare schimbată fără eveniment.
+## Experimentul
+Testele sunt în `server/__tests__/aud/audit.test.js`:
 
-## Rezultat
-Nerulat. Se completează în M2 cu comanda și ieșirea testului.
+1. **„dacă scrierea în jurnal eșuează, starea și decizia NU rămân salvate”.** Se aduce o cerere la etapa finală. `jest.spyOn(AuditEvent, 'create').mockRejectedValueOnce(new Error('disc plin (simulat)'))` simulează eroarea. Evaluatorul desemnat trimite aprobarea. Apoi testul recitește din SQLite, prin SQL brut parametrizat, `status`, `currentStage`, `decidedAt`, numărul de decizii și numărul de evenimente.
+2. **„experiment ADR: fără tranzacție comună…”.** Același tip de eroare, dar cu varianta B.
+3. **„același eșec la repartizare anulează și repartizarea”.**
+
+## Rezultat (rulare reală, `npm test`, 179/179 teste trecute)
+| Varianta | Răspuns HTTP | Starea după | Decizii după | Evenimente după |
+|---|---|---|---|---|
+| A (aleasă) | 500 `INTERNAL`, mesaj generic | **neschimbată** (`IN_EVALUARE`, `DECIZIE_FINALA`) | **neschimbat** (1) | **neschimbat** |
+| A, reîncercare fără eroare | 201 | `APROBATA` | 2 | +1 |
+| B (respinsă) | — | `DEPUSA` (schimbată) | — | **niciun eveniment nou** → stare fără urmă |
 
 ## Limite
-Integritatea nu e criptografică. Cine are acces la fișierul bazei de date poate modifica jurnalul. SQLite serializează scrierile, deci tranzacțiile lungi reduc capacitatea de scriere.
+- Integritatea jurnalului nu este criptografică (fără lanț de hash-uri). Cine are acces la fișierul `.sqlite` poate șterge triggerele și modifica rândurile.
+- Ceasul serverului poate greși. Ordinea sigură este dată de `id` (autoincrement).
+- Refuzurile (`OPERATIE_REFUZATA`) se scriu **în afara** tranzacției, pentru că nu există schimbare de stare de însoțit. Dacă scrierea lor eșuează, refuzul rămâne valabil, dar nu apare în jurnal.
+- SQLite serializează scrierile. Tranzacțiile `IMMEDIATE` limitează capacitatea de scriere (de măsurat în M3).
+- Sequelize raportează violarea unui trigger SQLite ca „Validation error”. Mesajul exact e în `err.original`. Prin API nu se poate ajunge la acest caz.

@@ -1,6 +1,25 @@
 # Pachetul SEC – Evaluarea securității
 
-Stare: **M1 – plan**. Nicio scanare și niciun test de securitate nu au fost rulate încă.
+Stare: **M2 – testele de autorizare (IDOR) sunt implementate și trec. Scanarea OWASP ZAP este nerulată (M3).**
+
+## Ce există la M2
+- `server/__tests__/security/authorization.test.js` (34 de teste, toate trecute la 2026-12-14): scenariile S1–S10, accesul fără autentificare, evaluatorul nerepartizat, vechiul evaluator, clarificarea altei cereri, câmpurile interzise și decizia dublată (inclusiv 5 cereri simultane).
+- După fiecare refuz, testele verifică și că datele din SQLite au rămas neschimbate.
+- Conturi sintetice: în teste, `solicitant.a`/`solicitant.b`, `evaluator.1/2/3` și `admin` (`@exemplu.test`); în seed, `solicitant1/2`, `evaluator1/2` și `admin`.
+- `npm audit --omit=dev` (rulat la M1): `tar` (high), venit prin `sqlite3` și folosit doar la instalarea modulului nativ. Triere în M3.
+
+## Nerulat la M2: scanarea ZAP
+Motiv: OWASP ZAP nu este instalat pe calculator, iar etapa este programată pentru M3, pe build-ul de producție. Pașii de reproducere, după instalarea ZAP de pe site-ul oficial (identificatorul winget nu a fost verificat; căutați cu `winget search ZAP`), din folderul proiectului:
+
+```powershell
+npm --prefix client run build
+```
+
+```powershell
+$env:NODE_ENV="production"; $env:SESSION_SECRET="secret-local-pentru-scanare"; npm --prefix server start
+```
+
+În ZAP: Automated Scan → URL `http://localhost:3000` → Traditional + AJAX spider → Attack. Apoi Report → Generate Report (HTML) în `docs/packages/zap/`.
 
 ## Domeniul (scope)
 
@@ -29,9 +48,9 @@ Scenarii IDOR obligatorii (două conturi de solicitant A și B, evaluatori R1 la
 | S4 | A | `PUT /api/requests/{cerereB}` | 404, datele lui B neschimbate |
 | S5 | A | `GET /api/requests` | `total` numără doar cererile lui A |
 | S6 | R3 | `POST /api/requests/{x}/decisions` | 404 (nu vede cererea), stare neschimbată |
-| S7 | R2 | decizie la etapa 1 | 403, stare neschimbată |
+| S7 | R2 / R1 | R2 trimite decizie pentru etapa 1, deja încheiată; R1 trimite decizie pentru etapa 2 | R2: 409 `STAGE_MISMATCH`; R1: 403 `NOT_ASSIGNED`; stare neschimbată |
 | S8 | ADMIN | `POST .../decisions` | 403 |
-| S9 | A | `POST /api/requests` cu `status:"APROBATA"`, `applicantId: B` | câmpurile sunt ignorate; cererea e `CIORNA` a lui A |
+| S9 | A | `POST /api/requests` cu `status:"APROBATA"`, `applicantId: B` | **422** „câmp nepermis”; nu se creează nimic (schimbat în M2: refuz explicit, nu ignorare) |
 | S10 | APPLICANT | `GET /api/requests/{id}/audit` | 403 |
 
 Fiecare scenariu devine un test de regresie în `server/__tests__/security/`.

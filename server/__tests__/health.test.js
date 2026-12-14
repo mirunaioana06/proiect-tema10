@@ -17,8 +17,9 @@ describe('GET /api/health', () => {
     expect(res.body.database.version).toMatch(/^3\./);
   });
 
-  test('testele folosesc baza separată din memorie', () => {
-    expect(sequelize.options.storage).toBe(':memory:');
+  test('testele folosesc o bază separată, nu data/app.sqlite', () => {
+    expect(sequelize.options.storage).toMatch(/aprobari-test-\d+\.sqlite$/);
+    expect(sequelize.options.storage).not.toMatch(/data[\\/]app\.sqlite/);
   });
 });
 

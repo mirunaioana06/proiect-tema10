@@ -11,6 +11,10 @@ export const sequelize = new Sequelize({
   dialect: 'sqlite',
   storage: config.dbStorage,
   logging: false,
+  // IMMEDIATE: tranzacția ia blocarea de scriere de la început, deci două decizii
+  // simultane pe aceeași cerere se execută una după alta, nu se suprapun.
+  transactionType: Sequelize.Transaction.TYPES.IMMEDIATE,
+  retry: { max: 5, match: [/SQLITE_BUSY/] },
 });
 
 // Interogare brută, fără parametri de la utilizator: doar confirmă că SQLite răspunde.
