@@ -1,6 +1,6 @@
 # Profil de sarcină și capacitate (M3)
 
-Stare: **rulat** pe 2026-12-14. Rezultatele brute sunt în `server/load/results/load-2026-12-14T21-51-04-774Z.json`.
+Stare: **rulat de două ori, pe două calculatoare diferite** (2026-12-14). Rezultatele brute: `server/load/results/load-2026-12-14T21-51-04-774Z.json` (rularea 1) și `server/load/results/load-2026-12-14T23-46-22-699Z.json` (rularea 2, §4b).
 
 ## 1. Ipoteze stabilite înainte de rulare
 Profilul este cel din M1. Fișa temei nu fixează valori, deci acestea sunt **ipoteze de proiect**.
@@ -49,6 +49,27 @@ npm --prefix server run load
 
 \* CPU = secunde de procesor consumate de procesul Node / 60 s. Peste 100% înseamnă mai mult de un nucleu: firul principal JavaScript plus firele libuv în care rulează `sqlite3`.
 
+## 4b. A doua rulare (alt calculator, după schimbarea temei interfeței)
+
+Aceeași comandă și același script, rulate pe **calculatorul curent al echipei**, după ce s-a schimbat doar CSS-ul clientului (serverul nu s-a modificat).
+
+| Element | Valoare |
+|---|---|
+| Procesor | AMD Ryzen 7 260 cu Radeon 780M (16 fire logice) |
+| Memorie | 15,3 GB |
+| Sistem | Windows 11 Home (10.0.26300) |
+| Node.js | v24.18.0 |
+| Observație | pe același calculator mai rulau în timpul testului alte aplicații (browser, alt server Node, aplicația desktop a agentului AI); generatorul și serverul au împărțit procesorul |
+
+| Nivel | Pauză | Cereri/s | p50 (ms) | p95 (ms) | p95 citiri | p95 scrieri | Erori | CPU server* | RAM server | Obiective |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| 1 utilizator | 1 s | 1,0 | 25,1 | 46,3 | 29,7 | 98,9 | 0% | 1,1% | 70 MB | îndeplinite |
+| 5 utilizatori | 1 s | 4,8 | 27,5 | 47,8 | 42,3 | 52,5 | 0% | 4,2% | 86 MB | îndeplinite |
+| 10 utilizatori | 1 s | 9,7 | 28,1 | 57,6 | 54,6 | 71,0 | 0% | 6,8% | 95 MB | îndeplinite |
+| 10 fără pauză (exploratoriu) | 0 | 166,0 | 51,0 | 113,9 | 97,6 | 156,1 | 0% | 113% | 202 MB | îndeplinite |
+
+**Cum citim a doua rulare.** Fișa comună (§5) interzice compararea directă a debitului între calculatoare diferite, deci cifrele din §4 și §4b **nu se compară între ele**. Fiecare rulare se judecă față de obiective: în ambele, toate nivelurile cerute au 0% erori și p95 mult sub 500 ms (aici 58 ms la 10 utilizatori). Latențele mai mari și debitul exploratoriu mai mic din a doua rulare nu au o cauză stabilită; candidații sunt alt procesor, altă versiune Node și celelalte aplicații pornite în paralel. Nu am repetat rularea pe un calculator liniștit.
+
 ## 5. Interpretare
 - **Toate cele trei niveluri cerute își ating obiectivele cu o marjă mare**: p95 este de 18 ms față de obiectivul de 500 ms. La profilul cu pauză, debitul este limitat de utilizatori (≈1 cerere/s fiecare), nu de server.
 - **Capacitatea susținută estimată**: la nivelul exploratoriu, serverul a procesat ≈595 cereri/s cu p95 de 29 ms și fără erori. Cu profilul de 1 cerere/s pe utilizator, asta corespunde **orientativ** la câteva sute de utilizatori simultani. **Maximul real nu a fost stabilit**: nu am crescut sarcina până la încălcarea obiectivelor, iar generatorul și serverul au împărțit același procesor.
@@ -56,7 +77,7 @@ npm --prefix server run load
 - **Nu comparăm** aceste cifre cu măsurători de pe alte calculatoare (fișa comună §5).
 
 ## 6. Limite
-- O singură rulare pe nivel; variația între rulări nu este măsurată.
+- O singură rulare pe nivel pe fiecare calculator; variația între rulări pe același calculator nu este măsurată.
 - Toți utilizatorii virtuali sunt solicitanți; operațiile evaluatorilor și ale administratorului nu sunt în mix.
 - Fără încărcare de fișiere în mix (depunerea completă cu atașament nu este măsurată).
 - Resursele sunt citite doar la începutul și la sfârșitul fiecărui nivel, nu continuu.

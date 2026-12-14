@@ -89,18 +89,20 @@ npm --prefix server run e2e
 | Administratorul nu decide | security › S8; unit › „administratorul nu poate decide” |
 | Paginare cu drepturi | list › „totalurile respectă drepturile”; security › S5, „evaluatorul vede în listă doar…” |
 
-## Coverage final (rulare reală 2026-12-15, `npm --prefix server run coverage`, după remedierea Z1)
+## Coverage final (rulare reală 2026-12-15, `npm --prefix server run coverage`, după remedierea Z1 și tema nouă a interfeței)
 
 | Metrică | Valoare | Prag propus în draft |
 |---|---:|---:|
-| Statements | **97,61%** | 70% |
-| Branches | **93,26%** | 60% |
+| Statements | **97,75%** | 70% |
+| Branches | **93,46%** | 60% |
 | Functions | 98,91% | — |
-| Lines | 97,61% | — |
+| Lines | 97,75% | — |
 
-Pe fișiere, branches: `workflow.js` 100%, `access.js` 100%, `models/index.js` 100%, `middleware/auth.js` 100%, `upload.js` 100%, `workflowService.js` 96,49%, `requestService.js` 96,29%, `requests.js` 93,33%, `validation.js` 93,15%, `routes/auth.js` 90%, `errors.js` 86,66%, `holidays.js` 86,66%, `app.js` 75%, `audit.js` 55,55%, `config.js` 40%.
+Pe fișiere, branches: `workflow.js` 100%, `access.js` 100%, `models/index.js` 100%, `middleware/auth.js` 100%, `upload.js` 100%, `workflowService.js` 96,49%, `requestService.js` 96,29%, `requests.js` 93,33%, `validation.js` 93,15%, `routes/auth.js` 90%, `errors.js` 86,66%, `holidays.js` 86,66%, `app.js` 75%, `audit.js` 55,55%, `config.js` 44,44%.
 
 La starea primită (înainte de Z1) valorile erau 97,67% statements și 93,18% branches; diferența vine din cele câteva linii noi de validare și jurnalizare.
+
+O rulare anterioară din aceeași zi (înainte de schimbarea temei) dădea 97,61% / 93,26%. Codul serverului nu s-a schimbat între cele două rulări; singura diferență pe fișiere este `config.js` (40% → 44,44% branches), care citește variabilele de mediu. Cel mai probabil cauza este fișierul local `.env` (creat pentru instanța de scanare, neversionat), care face ca alte ramuri din `config.js` să fie parcurse. Valorile pot varia deci ușor între calculatoare, în funcție de `.env`.
 
 ### Ce se măsoară și ce se exclude
 - **Inclus:** tot `server/src/**/*.js`, inclusiv fișierele pe care niciun test nu le importă (`collectCoverageFrom`).

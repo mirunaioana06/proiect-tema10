@@ -1,0 +1,96 @@
+{
+  "environment": {
+    "date": "2026-12-14T23:46:22.699Z",
+    "node": "v24.18.0",
+    "os": "Windows_NT 10.0.26300",
+    "cpu": "AMD Ryzen 7 260 w/ Radeon 780M Graphics        ",
+    "cores": 16,
+    "ramGb": 15.3,
+    "warmupSeconds": 10,
+    "measureSeconds": 60
+  },
+  "objectives": {
+    "readP95Ms": 500,
+    "writeP95Ms": 1000,
+    "maxErrorRate": 0.01
+  },
+  "results": [
+    {
+      "users": 1,
+      "thinkMs": 1000,
+      "requests": 57,
+      "rps": 1,
+      "p50": 25.1,
+      "p95": 46.3,
+      "readP95": 29.7,
+      "writeP95": 98.9,
+      "errorRate": 0,
+      "mix": {
+        "listare": 40,
+        "consultare": 8,
+        "ciornă nouă": 9
+      },
+      "cpuPercent": 1.1,
+      "workingSetMb": 70,
+      "meetsObjectives": true
+    },
+    {
+      "users": 5,
+      "thinkMs": 1000,
+      "requests": 290,
+      "rps": 4.8,
+      "p50": 27.5,
+      "p95": 47.8,
+      "readP95": 42.3,
+      "writeP95": 52.5,
+      "errorRate": 0,
+      "mix": {
+        "listare": 197,
+        "consultare": 70,
+        "ciornă nouă": 23
+      },
+      "cpuPercent": 4.2,
+      "workingSetMb": 86,
+      "meetsObjectives": true
+    },
+    {
+      "users": 10,
+      "thinkMs": 1000,
+      "requests": 580,
+      "rps": 9.7,
+      "p50": 28.1,
+      "p95": 57.6,
+      "readP95": 54.6,
+      "writeP95": 71,
+      "errorRate": 0,
+      "mix": {
+        "listare": 411,
+        "consultare": 114,
+        "ciornă nouă": 55
+      },
+      "cpuPercent": 6.8,
+      "workingSetMb": 94.8,
+      "meetsObjectives": true
+    },
+    {
+      "users": 10,
+      "thinkMs": 0,
+      "exploratory": true,
+      "requests": 9960,
+      "rps": 166,
+      "p50": 51,
+      "p95": 113.9,
+      "readP95": 97.6,
+      "writeP95": 156.1,
+      "errorRate": 0,
+      "mix": {
+        "listare": 6897,
+        "consultare": 2040,
+        "ciornă nouă": 1023
+      },
+      "cpuPercent": 112.6,
+      "workingSetMb": 202.3,
+      "meetsObjectives": true
+    }
+  ]
+}
