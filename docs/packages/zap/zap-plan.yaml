@@ -1,0 +1,111 @@
+# Plan ZAP Automation Framework pentru scanarea SEC (doar instanța locală proprie).
+# Este un ȘABLON: run-zap.ps1 înlocuiește __TARGET__, __PASSWORD__, __REPORT_DIR__ și __REPORT_FILE__
+# și scrie planul concret în %TEMP% (parola nu ajunge în depozit).
+# Motiv: ZAP 2.17.1 nu înlocuiește ${VAR} în URL-ul de verificare a autentificării (testat).
+env:
+  contexts:
+    - name: tema10
+      urls:
+        - __TARGET__
+      includePaths:
+        - "__TARGET__.*"
+      excludePaths:
+        # Delogarea ar închide sesiunea scanerului în mijlocul scanării.
+        - "__TARGET__/api/auth/logout.*"
+      authentication:
+        method: json
+        parameters:
+          loginPageUrl: __TARGET__/
+          loginRequestUrl: __TARGET__/api/auth/login
+          loginRequestBody: '{"email":"{%username%}","password":"{%password%}"}'
+        verification:
+          method: poll
+          loggedInRegex: '"user"'
+          loggedOutRegex: 'UNAUTHENTICATED'
+          pollFrequency: 30
+          pollUnits: requests
+          pollUrl: __TARGET__/api/auth/me
+      sessionManagement:
+        method: cookie
+      users:
+        - name: solicitant1
+          credentials:
+            username: solicitant1@exemplu.test
+            password: __PASSWORD__
+  parameters:
+    failOnError: true
+    failOnWarning: false
+    progressToStdout: true
+
+jobs:
+  - type: passiveScan-config
+    parameters:
+      maxAlertsPerRule: 10
+
+  # SPA-ul cheamă API-ul din JavaScript; spider-ul clasic nu vede rutele API.
+  # Le dăm explicit, cu corpuri JSON valide, ca scanarea activă să aibă ce ataca.
+  - type: requestor
+    parameters:
+      user: solicitant1
+    requests:
+      - url: __TARGET__/api/health
+      - url: __TARGET__/api/auth/me
+      - url: __TARGET__/api/requests?status=CIORNA&sort=-createdAt&limit=5&offset=0
+      - url: __TARGET__/api/requests/233
+      - url: __TARGET__/api/requests
+        method: POST
+        headers:
+          - "Content-Type: application/json"
+        data: '{"title":"Cerere creata de ZAP","purpose":"BURSA","details":"date sintetice"}'
+      - url: __TARGET__/api/requests/233
+        method: PUT
+        headers:
+          - "Content-Type: application/json"
+        data: '{"title":"Ciorna editata de ZAP","purpose":"ALTUL","details":"date sintetice"}'
+      - url: __TARGET__/api/requests/9
+      - url: __TARGET__/api/reports/status-counts
+      - url: __TARGET__/cereri/233
+      - url: __TARGET__/cereri/noua
+      - url: __TARGET__/raport
+      - url: __TARGET__/autentificare
+
+  - type: spider
+    parameters:
+      context: tema10
+      user: solicitant1
+      url: __TARGET__/
+      maxDuration: 3
+
+  # AJAX spider-ul nu este folosit: în modul -cmd ZAP nu pornește proxy-ul de care are nevoie
+  # browserul (ERR_PROXY_CONNECTION_FAILED), iar chromedriver-ul inclus (158) e mai vechi decât
+  # Chrome 159. Rutele SPA sunt date explicit în requestor (/cereri/233, /raport etc.).
+
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 5
+
+  - type: activeScan
+    parameters:
+      context: tema10
+      user: solicitant1
+      maxScanDurationInMins: 25
+      maxRuleDurationInMins: 3
+
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 5
+
+  - type: report
+    parameters:
+      template: traditional-html
+      reportDir: __REPORT_DIR__
+      reportFile: __REPORT_FILE__
+      reportTitle: "Tema 10 - scanare ZAP pe instanta locala (date sintetice)"
+    risks: [high, medium, low, info]
+    confidences: [high, medium, low, confirmed]
+
+  - type: report
+    parameters:
+      template: traditional-json
+      reportDir: __REPORT_DIR__
+      reportFile: __REPORT_FILE__

@@ -1,6 +1,6 @@
 # ADR 0002 – Autorizare prin rol și prin acces la obiect
 
-- Stare: **Acceptat (M3)**. Partea de autorizare este verificată. Partea ZAP a pachetului SEC este **nerulată** (vezi `docs/packages/SEC.md`).
+- Stare: **Acceptat (M3)**. Autorizarea este verificată prin teste și pe instanța pornită; scanarea ZAP a rulat pe 2026-12-15 (vezi `docs/packages/SEC.md` §5).
 - Pachet: SEC
 
 ## Problema
@@ -37,5 +37,14 @@ Trei din cele patru scenarii ar fi trecut cu varianta A. Asta justifică alegere
 
 ## Limite
 - Corectitudinea depinde de folosirea `findVisibleRequest` în fiecare serviciu nou. Matricea de teste este plasa de siguranță, dar o rută nouă fără test poate scăpa.
-- Scanarea ZAP, care ar acoperi alte clase de probleme (antete, injecții), nu a fost rulată.
+- ZAP nu poate verifica această decizie: nu știe că cererea 9 este a altcuiva. A scanat autentificat doar ca `solicitant1`, iar în scanarea activă nu a obținut nicio cerere străină (cererea 9 → 404 în jurnalul serverului). Matricea IDOR rămâne dovada principală.
 - 404 în loc de 403 ascunde existența obiectelor, dar face depanarea puțin mai grea pentru utilizatorii legitimi.
+
+## Completare după scanarea ZAP (2026-12-15)
+| Întrebare | Rezultat |
+|---|---|
+| A găsit ZAP o ocolire a autorizării? | **Nu.** Nicio alertă High/Medium/Low; doar 5 alerte informative (triere în `SEC.md` §5.4) |
+| A găsit altceva real? | **Da, Z1**: un octet NUL în e-mailul de la login producea 500 (SQLite tăia interogarea). Nu ține de autorizare, dar ține de validarea intrărilor din același pachet SEC |
+| Remediere | `validateLogin` respinge caracterele de control și lungimile excesive (400); jurnalul nu mai conține mesajul SQL |
+| Regresie | 6 teste noi în `auth.test.js`; a doua scanare: 0 răspunsuri 500 |
+| Ce schimbă pentru această decizie | Nimic în modelul de autorizare. Confirmă însă regula „validare pe server pentru orice intrare, inclusiv la rutele publice”: login-ul este singura rută care pune text liber într-un `WHERE`, și tocmai acolo a apărut problema |
