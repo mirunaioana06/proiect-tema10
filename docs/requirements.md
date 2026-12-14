@@ -1,0 +1,126 @@
+# Cerințe – Tema 10: Aprobări administrative și conformitate
+
+Exemplu ales pentru implementare: **cereri studențești pentru eliberarea unei adeverințe**. Interfața este în română. Fișele sunt **Draft v2.0** și pot fi modificate de titular.
+
+## 1. Trei categorii de cerințe
+
+### 1.1 Obligații (din fișe)
+
+| Sursa | Obligație |
+|---|---|
+| 00 §2 | JavaScript cu module ES, fără TypeScript; Node.js LTS + Express; React + Vite; Sequelize + SQLite; Git |
+| 00 §3 | ≥2 roluri cu autorizare pe server; model relațional cu constrângeri; ≥3 fluxuri complete cu criterii de acceptare; flux cu mai multe stări și reguli explicite; validare pe server, erori coerente, stări de încărcare/eroare în UI; filtrare + ordonare + paginare; integrare externă (simulator acceptat pentru erori); UI responsivă |
+| 00 §3 | O invariantă de business protejată pe server/în baza de date |
+| 00 §4 | Teste unitare (reguli), de integrare (API + persistență), negative (validare, permisiuni), ≥1 E2E automatizat; raport coverage statements + branches pe backend; excluderi documentate; raport de lacune |
+| 00 §5 | Test de încărcare reproductibil la **3 niveluri**; throughput, p50/p95, erori, resurse, mediu descris, capacitate estimată, un blocaj posibil |
+| 00 §6 | Parole nestocate în clar; secrete protejate; validarea intrărilor; drepturi verificate pe fiecare operație și obiect; fără date sensibile în răspunsuri/jurnale; constrângeri + interogări parametrizate; CORS, cookie/token și erori documentate |
+| 00 §7 | Exact două pachete: **AUD + SEC**, fiecare cu ADR, teste executabile, dovezi |
+| 00 §8 | Rezumat instrumente AI + un caz tehnic real per student |
+| 00 §9 | README, `.env.example`, lockfile, instrucțiuni (instalare, seed, rulare, teste, coverage, încărcare, build/producție), documentele din `docs/` |
+| Tema 10 §2 | Formulare și atașamente, depunere, cerere de clarificări, aprobare/respingere, repartizare evaluatori, status, rapoarte |
+| Tema 10 §3 | **Numai rolul desemnat poate decide o etapă; deciziile și explicațiile nu pot fi șterse prin editarea cererii; auditul se produce împreună cu schimbarea de stare** |
+| Tema 10 §4 | ≥200 cereri seed, 3 roluri, ≥4 stări, date sintetice |
+| Tema 10 §5 / 01 | AUD: reconstrucția cronologiei, acces la jurnal, utilizatorii obișnuiți nu pot modifica jurnalul. SEC: plan, ZAP pe instanță proprie, triere, remediere, teste IDOR, regresii |
+
+### 1.2 Praguri și valori propuse (nu sunt fixate definitiv)
+
+| Valoare | Sursa | Statut |
+|---|---|---|
+| Coverage ≥70% statements, ≥60% branches | 00 §4 | prag **propus în draft**, supus aprobării |
+| 1 / 5 / 10 utilizatori simultani; 70% listări, 20% consultări, 10% depuneri | cererea echipei | **ipoteza noastră**, fișa temei nu fixează valori |
+| p95 < 500 ms la citiri, p95 < 1000 ms la depuneri, erori < 1% | noi (justificare în `capacity.md`) | **ipoteza noastră** |
+| Ponderile din barem (30/20/20/10/10/10) | 00 §11 | propuse |
+
+### 1.3 Alegerile noastre (le putem schimba cu justificare)
+
+- Domeniul: adeverințe studențești; două etape: **Verificarea documentelor** și **Decizia finală**.
+- Sesiune cu cookie (`express-session`), nu token JWT.
+- Atașamente: PDF, PNG, JPEG; maximum 2 MB fiecare; maximum 5 per cerere.
+- API extern: Nager.Date (sărbători legale România), apelat de server.
+- Un utilizator are un singur rol.
+
+## 2. Roluri
+
+| Rol | Cod | Poate | Nu poate |
+|---|---|---|---|
+| Solicitant | `APPLICANT` | crea, edita (în Ciornă sau Clarificări solicitate), atașa, depune, răspunde la clarificări, vedea cererile și fișierele **proprii** | vedea cererile altora; decide; repartiza; vedea jurnalul de audit |
+| Evaluator | `REVIEWER` | vedea cererile la care e repartizat; cere clarificări; aproba/respinge motivat **doar etapa curentă la care e desemnat** | decide o etapă la care nu e desemnat; edita câmpurile cererii; modifica jurnalul |
+| Administrator | `ADMIN` | vedea toate cererile; repartiza evaluatori; consulta cronologia (audit); vedea raportul pe stări | **decide** (rolul nu acordă drept de decizie); modifica sau șterge audit |
+
+## 3. Etape și stări (modelate separat)
+
+- **Etapa** (`currentStage`): `DOCUMENTE` (Verificarea documentelor) → `DECIZIE_FINALA` (Decizia finală). Este `null` cât timp cererea e ciornă.
+- **Starea** (`status`): `CIORNA`, `DEPUSA`, `IN_EVALUARE`, `CLARIFICARI_SOLICITATE`, `APROBATA`, `RESPINSA` (6 stări, ≥4 cerute).
+- `DEPUSA` înseamnă „la etapa curentă, așteaptă repartizarea unui evaluator”.
+
+### 3.1 Tabelul tranzițiilor
+
+| # | Stare inițială | Acțiune | Actor | Condiții verificate pe server | Stare rezultată | Eveniment de audit |
+|---|---|---|---|---|---|---|
+| T1 | — | Creare | Solicitant | rol `APPLICANT`; câmpuri valide | `CIORNA` (etapă `null`) | `CERERE_CREATA` |
+| T2 | `CIORNA` | Editare | Solicitant | proprietar; doar câmpurile editabile | `CIORNA` | `CERERE_EDITATA` |
+| T3 | `CIORNA` | Atașare document | Solicitant | proprietar; tip PDF/PNG/JPEG; ≤2 MB; ≤5 fișiere | `CIORNA` | `ATASAMENT_ADAUGAT` |
+| T4 | `CIORNA` | Depunere | Solicitant | proprietar; câmpuri complete; ≥1 atașament | `DEPUSA`, etapă `DOCUMENTE` | `CERERE_DEPUSA` |
+| T5 | `DEPUSA` | Repartizare pentru etapa curentă | Administrator | rol `ADMIN`; evaluatorul are rol `REVIEWER`; etapa nedecisă | `IN_EVALUARE` | `EVALUATOR_REPARTIZAT` + schimbare de stare |
+| T5b | orice stare nefinală | Repartizare pentru o etapă viitoare sau înlocuirea evaluatorului | Administrator | ca la T5; etapa nedecisă | neschimbată | `EVALUATOR_REPARTIZAT` |
+| T6 | `IN_EVALUARE` | Cerere de clarificări | Evaluator | desemnat pentru etapa curentă; `stage` din cerere = etapa curentă; întrebare nevidă | `CLARIFICARI_SOLICITATE` (aceeași etapă) | `CLARIFICARE_SOLICITATA` |
+| T7 | `CLARIFICARI_SOLICITATE` | Răspuns la clarificări (opțional editare/atașare înainte) | Solicitant | proprietar; există o clarificare deschisă; răspuns nevid | `IN_EVALUARE` (**aceeași etapă**) | `CLARIFICARE_RASPUNSA` |
+| T8 | `IN_EVALUARE`, etapă `DOCUMENTE` | Aprobare motivată | Evaluator | desemnat pentru `DOCUMENTE`; `stage` trimis = `DOCUMENTE`; motivare ≥10 caractere; nicio decizie anterioară pe etapă | etapă `DECIZIE_FINALA`; stare `IN_EVALUARE` dacă există deja repartizare pentru etapa finală, altfel `DEPUSA` | `ETAPA_APROBATA` |
+| T9 | `IN_EVALUARE`, etapă `DECIZIE_FINALA` | Aprobare motivată | Evaluator | desemnat pentru `DECIZIE_FINALA`; restul ca la T8 | `APROBATA` | `CERERE_APROBATA` |
+| T10 | `IN_EVALUARE`, orice etapă | Respingere motivată | Evaluator | desemnat pentru etapa curentă; `stage` = etapa curentă; motivare ≥10 caractere | `RESPINSA` | `CERERE_RESPINSA` |
+| T11 | `APROBATA` sau `RESPINSA` | orice modificare | oricine | — | **refuz 409**, starea rămâne | `OPERATIE_REFUZATA` (vezi AUD) |
+
+Reguli suplimentare:
+- Starea și rolul **nu** se acceptă din formular. Serverul calculează starea următoare din tabel; rolul vine din sesiune.
+- Câmpul `stage` trimis la decizie protejează la **retrimitere**. Dacă aprobarea etapei 1 este retrimisă după ce cererea a trecut la etapa 2, `stage` nu mai corespunde și serverul răspunde 409. Constrângerea `UNIQUE(requestId, stage)` pe tabela `decisions` oprește în baza de date o a doua decizie pe aceeași etapă.
+- După aprobarea finală, serverul încearcă să calculeze prima zi lucrătoare de ridicare. Dacă serviciul extern nu răspunde, aprobarea rămâne valabilă și data sugerată rămâne goală.
+
+### 3.2 Invariante critice (protejate pe server și în baza de date)
+
+| Cod | Invariantă | Unde e protejată |
+|---|---|---|
+| INV-1 | Numai evaluatorul desemnat pentru etapa curentă poate decide | funcția de reguli + verificarea repartizării în serviciu |
+| INV-2 | O etapă are cel mult o decizie | regula de stare + `UNIQUE(requestId, stage)` în `decisions` |
+| INV-3 | Editarea nu șterge decizii, motivări sau clarificări | ele stau în tabele separate; ruta de editare scrie doar `title`, `purpose`, `details`; `decisions` și `audit_events` nu au rute de modificare |
+| INV-4 | Schimbarea de stare și auditul se scriu împreună sau deloc | aceeași tranzacție Sequelize |
+| INV-5 | Stările finale nu mai acceptă modificări | funcția de reguli (409) |
+| INV-6 | Jurnalul de audit nu poate fi modificat sau șters | fără rute de scriere; hook-uri Sequelize; trigger SQLite `BEFORE UPDATE/DELETE` |
+| INV-7 | Solicitantul accesează doar cererile și fișierele proprii | filtrare după `applicantId` în interogare + verificare la descărcare |
+
+## 4. Fluxuri și criterii de acceptare
+
+### F1 – Solicitantul depune o cerere și vede decizia
+
+- **AC1.1** Dat fiind un solicitant neautentificat, când trimite e-mailul și parola corecte, atunci primește un cookie de sesiune și vede lista cererilor proprii.
+- **AC1.2** Dat fiind un solicitant autentificat, când completează titlul, scopul și detaliile și salvează, atunci cererea apare în listă cu starea „Ciornă”.
+- **AC1.3** Dată fiind o ciornă proprie, când atașează un PDF de 1 MB, atunci fișierul apare în cerere; când atașează un `.exe` sau un fișier de 3 MB, atunci primește o eroare clară și nimic nu se salvează.
+- **AC1.4** Dată fiind o ciornă fără atașament, când apasă „Depune”, atunci primește eroarea „Atașați cel puțin un document” și starea rămâne „Ciornă”.
+- **AC1.5** Dată fiind o ciornă completă, când o depune, atunci starea devine „Depusă” și editarea liberă nu mai este posibilă.
+- **AC1.6** Dată fiind o cerere în „Clarificări solicitate”, când solicitantul răspunde, atunci starea revine la „În evaluare” la aceeași etapă.
+- **AC1.7** Dată fiind o cerere aprobată sau respinsă, când solicitantul o deschide, atunci vede decizia, motivarea, numele etapei și, dacă există, data sugerată de ridicare.
+- **AC1.8** Dat fiind solicitantul A, când cere `GET /api/requests/{id}` sau descărcarea unui atașament al solicitantului B, atunci primește 404 și nu află nimic despre cerere.
+
+### F2 – Administratorul repartizează și auditează
+
+- **AC2.1** Dată fiind o cerere „Depusă” la etapa „Verificarea documentelor”, când administratorul alege un evaluator pentru această etapă, atunci starea devine „În evaluare” și jurnalul conține repartizarea și schimbarea de stare.
+- **AC2.2** Dat fiind un administrator, când încearcă să repartizeze un utilizator care nu are rolul de evaluator, atunci primește 422.
+- **AC2.3** Dată fiind o cerere cu istoric, când administratorul deschide cronologia, atunci vede toate evenimentele în ordine cronologică, cu actor, moment, acțiune, etapă, stare înainte și după și rezultat.
+- **AC2.4** Dat fiind un administrator, când încearcă să aprobe sau să respingă o cerere, atunci primește 403.
+- **AC2.5** Dat fiind un administrator, când deschide raportul, atunci vede numărul de cereri pentru fiecare stare. Suma este egală cu numărul total de cereri.
+- **AC2.6** Dat fiind orice utilizator, când încearcă să modifice sau să șteargă un eveniment de audit, atunci nu există nicio rută pentru asta (404/405), iar baza de date refuză modificarea directă.
+
+### F3 – Evaluatorul verifică și decide
+
+- **AC3.1** Dat fiind un evaluator autentificat, când deschide lista, atunci vede doar cererile la care este repartizat, iar totalul paginării numără doar aceste cereri.
+- **AC3.2** Dată fiind o cerere „În evaluare” la etapa lui, când cere clarificări cu o întrebare, atunci starea devine „Clarificări solicitate”.
+- **AC3.3** Dată fiind etapa „Verificarea documentelor”, când evaluatorul desemnat aprobă motivat, atunci cererea trece la „Decizia finală”. Starea devine „În evaluare” dacă etapa finală are deja evaluator, altfel „Depusă”.
+- **AC3.4** Dată fiind etapa „Decizia finală”, când evaluatorul desemnat aprobă motivat, atunci starea devine „Aprobată”.
+- **AC3.5** Dată fiind o decizie fără motivare sau cu motivare sub 10 caractere, când este trimisă, atunci serverul răspunde 422 și nu se schimbă nimic.
+- **AC3.6** Dat fiind un evaluator care nu este desemnat pentru etapa curentă, când încearcă să decidă, atunci primește 403 sau 404, iar starea, deciziile și jurnalul de stare rămân neschimbate.
+- **AC3.7** Dată fiind o decizie deja înregistrată, când aceeași cerere este retrimisă (dublu clic, reîncercare), atunci serverul răspunde 409 și există o singură decizie pe etapă.
+
+### F4 – Listare cu filtrare, sortare, paginare (transversal)
+
+- **AC4.1** Dat fiind un utilizator autentificat, când cere `?status=IN_EVALUARE&sort=-createdAt&limit=10&offset=10`, atunci primește cel mult 10 cereri vizibile lui, cu starea cerută, ordonate descrescător după dată, și `total` corect pentru drepturile lui.
+- **AC4.2** Dați fiind parametri invalizi (`limit=1000`, `status=X`, `sort=parola`), când sunt trimiși, atunci serverul răspunde 400 cu detalii.
+- **AC4.3** În interfață, utilizatorul vede un indicator de încărcare, mesajul „Nu există cereri” pentru o listă goală și un mesaj de eroare dacă serverul nu răspunde.
