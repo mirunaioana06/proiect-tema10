@@ -1,112 +1,185 @@
-/* CSS simplu: flex și grid (curs 06 s43–50), media query pentru telefon (curs 07 s25–32). */
+/* Tema „Teal & Zebra”: negru/alb, accent teal #03A6AE, titluri Didone.
+   CSS simplu: flex și grid (curs 06 s43–50), media query pentru telefon (curs 07 s25–32).
+   Contrast (WCAG AA): teal-ul deschis are doar 3:1 pe alb, deci îl folosim ca FUNDAL cu text negru (6,7:1);
+   pentru text/linkuri pe alb folosim --teal-ink (5,1:1). */
 :root {
-  --blue: #1f4e79;
-  --blue-dark: #163a5a;
-  --line: #d9e2ec;
-  --text: #1f2933;
-  --muted: #52606d;
-  font-family: system-ui, "Segoe UI", sans-serif;
+  --teal: #03a6ae;
+  --teal-ink: #027a80;
+  --teal-soft: #e8f8f9;
+  --ink: #0a0a0a;
+  --paper: #ffffff;
+  --bg: #fafafa;
+  --line: #e6e6e6;
+  --text: #0a0a0a;
+  --muted: #555555;
+  --danger: #9b1c1c;
+  --display: "Bodoni MT", "Didot", "Bodoni 72", Georgia, serif;
+  --zebra: repeating-linear-gradient(115deg, #0a0a0a 0 9px, #f2f2f2 9px 15px, #0a0a0a 15px 21px, #f2f2f2 21px 30px);
+  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  font-size: 16.5px;
   color: var(--text);
-  background: #f5f7fa;
+  background: var(--bg);
   line-height: 1.5;
 }
 
 * { box-sizing: border-box; }
 body { margin: 0; }
-h1 { font-size: 1.5rem; margin: 0 0 1rem; }
-h2 { font-size: 1.15rem; margin: 0 0 0.75rem; }
-a { color: var(--blue); }
+h1 { font-family: var(--display); font-size: 2.6rem; line-height: 1.1; font-weight: 700; margin: 0 0 1rem; }
+h2 { font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.1em; margin: 0 0 0.75rem; }
+a { color: var(--teal-ink); }
+:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
 
+/* Antet negru, cu o dungă de zebră dedesubt */
 .site-header {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 1rem;
-  background: var(--blue);
+  background: var(--ink);
   color: #fff;
-  padding: 0.75rem 1.5rem;
+  padding: 1.1rem 2rem;
 }
+.site-header::after { content: ""; position: absolute; left: 0; right: 0; bottom: -10px; height: 10px; background: var(--zebra); }
 .site-header h1 { margin: 0; }
 .brand { display: flex; flex-direction: column; }
-.brand span { font-size: 0.9rem; opacity: 0.85; }
+.brand strong { font-family: var(--display); font-size: 1.6rem; line-height: 1; }
+.brand span { color: var(--teal); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.22em; margin-top: 0.3rem; }
 .site-header nav ul { display: flex; gap: 0.25rem; list-style: none; margin: 0; padding: 0; }
-.site-header nav a { color: #fff; text-decoration: none; padding: 0.4rem 0.75rem; border-radius: 4px; display: block; }
-.site-header nav a.active, .site-header nav a:hover { background: var(--blue-dark); }
+.site-header nav a {
+  display: block; color: #e5e5e5; text-decoration: none; padding: 0.5rem 0.9rem;
+  text-transform: uppercase; letter-spacing: 0.12em; font-size: 0.82rem; font-weight: 600;
+}
+.site-header nav a:hover { background: #1f1f1f; color: #fff; }
+.site-header nav a.active { background: var(--teal); color: var(--ink); }
 .user-box { margin-left: auto; display: flex; align-items: center; gap: 0.75rem; }
+.user-box span { color: #bdbdbd; font-size: 0.9rem; }
 
-main { max-width: 64rem; margin: 1.5rem auto; padding: 0 1rem; }
-main.login { max-width: 26rem; margin-top: 4rem; }
+main { max-width: 74rem; margin: 3.2rem auto 2rem; padding: 0 1rem; }
+main.login { max-width: 28rem; margin-top: 5rem; }
 
-.card { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 1rem 1.5rem; margin-bottom: 1rem; }
+.card { background: var(--paper); border: 1px solid var(--ink); box-shadow: 6px 6px 0 var(--teal); padding: 1.5rem 1.75rem; margin-bottom: 1.5rem; }
 .page-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 1rem; }
 .page-title h1 { margin: 0; }
 
-form label { display: block; font-weight: 600; margin: 0.75rem 0 0.25rem; }
-input, select, textarea { font: inherit; width: 100%; padding: 0.45rem; border: 1px solid #9aa5b1; border-radius: 4px; background: #fff; }
-input[type="file"] { border: none; padding: 0; }
+form label { display: block; font-weight: 600; margin: 0.9rem 0 0.3rem; text-transform: uppercase; letter-spacing: 0.1em; font-size: 0.78rem; }
+input, select, textarea { font: inherit; width: 100%; min-height: 44px; padding: 0.55rem 0.75rem; border: 1px solid var(--ink); border-radius: 0; background: var(--paper); color: var(--text); }
+input:focus, select:focus, textarea:focus { outline: 3px solid var(--teal); outline-offset: 1px; }
+input[type="file"] { border: none; padding: 0; min-height: 0; }
 .inline-form { border-top: 1px solid var(--line); padding-top: 0.75rem; margin-top: 0.75rem; }
 .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
-.filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1rem; margin-bottom: 1rem; }
+.filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1rem; margin-bottom: 1rem; padding-bottom: 1.25rem; border-bottom: 1px solid var(--ink); }
 .filters label { margin-top: 0; }
 
+/* Butoane drepte: teal cu text negru (6,7:1); la hover se inversează */
 button, .button {
   font: inherit;
   display: inline-block;
-  padding: 0.45rem 1rem;
+  min-height: 44px;
+  padding: 0.6rem 1.3rem;
   margin-top: 0.5rem;
-  border: 1px solid var(--blue);
-  border-radius: 4px;
-  background: var(--blue);
-  color: #fff;
+  border: 1px solid var(--ink);
+  border-radius: 0;
+  background: var(--teal);
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
   cursor: pointer;
   text-decoration: none;
 }
-button.secondary, .button.secondary { background: #fff; color: var(--blue); }
-button.danger { background: #b42318; border-color: #b42318; }
-button:disabled { opacity: 0.55; cursor: not-allowed; }
-.site-header button.secondary { margin: 0; }
+button:hover, .button:hover { background: var(--ink); color: var(--teal); }
+button.secondary, .button.secondary { background: var(--paper); color: var(--ink); }
+button.secondary:hover, .button.secondary:hover { background: var(--ink); color: #fff; }
+button.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+button.danger:hover { background: var(--ink); border-color: var(--ink); }
+button:disabled, button:disabled:hover { opacity: 0.55; cursor: not-allowed; background: var(--teal); color: var(--ink); }
+.site-header button.secondary { margin: 0; background: transparent; color: #fff; border-color: #fff; font-size: 0.8rem; }
+.site-header button.secondary:hover { background: #fff; color: var(--ink); }
 
-.message { padding: 0.6rem 1rem; border-radius: 4px; border: 1px solid; margin: 0.75rem 0; }
+.message { padding: 0.7rem 1rem; border: 1px solid var(--ink); border-left-width: 6px; margin: 0.75rem 0; }
 .message p { margin: 0; }
 .message ul { margin: 0.25rem 0 0; }
-.message.error { color: #7a1a12; background: #fdecea; border-color: #f4b4ae; }
-.message.success { color: #14532d; background: #e7f6ec; border-color: #9fd8b3; }
-.message.info { color: #1e3a5f; background: #e8f1fb; border-color: #a9c7ea; }
-.error { color: #b42318; }
+.message.error { color: #6b0f0f; background: #fdecec; border-color: var(--danger); }
+.message.success { color: var(--ink); background: #e3f6f7; border-color: var(--ink); border-left-color: var(--teal); }
+.message.info { color: var(--ink); background: #f2f2f2; border-color: var(--ink); }
+.error { color: var(--danger); }
 .muted { color: var(--muted); }
 .empty { color: var(--muted); font-style: italic; }
 .loading { color: var(--muted); }
 
-table { width: 100%; border-collapse: collapse; background: #fff; }
-th, td { text-align: left; padding: 0.5rem; border-bottom: 1px solid var(--line); vertical-align: top; }
-th { background: #eef2f7; }
+table { width: 100%; border-collapse: collapse; background: var(--paper); }
+th, td { text-align: left; padding: 0.8rem 1rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { background: var(--ink); color: #fff; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.12em; font-weight: 600; }
+tbody tr:hover td { background: var(--teal-soft); }
 caption { text-align: left; font-weight: 600; padding: 0.5rem 0; }
-tr.refused td { color: #7a1a12; background: #fff7f6; }
+tfoot th, tfoot td { background: var(--paper); color: var(--ink); font-size: 1rem; font-weight: 700; text-transform: none; letter-spacing: normal; border-top: 2px solid var(--ink); }
+tr.refused td { color: #6b0f0f; background: #fdf3f3; }
+table.requests { border: 1px solid var(--ink); box-shadow: 6px 6px 0 var(--teal); }
+table.requests td:first-child { font-family: var(--display); font-size: 1.15rem; font-weight: 700; }
+table.requests td a { color: var(--ink); font-weight: 650; text-decoration: none; border-bottom: 2px solid var(--teal); }
+table.requests td a:hover { background: var(--teal); }
 
-.badge { display: inline-block; padding: 0.1rem 0.55rem; border-radius: 999px; font-size: 0.85rem; border: 1px solid; white-space: nowrap; }
-.badge-ciorna { background: #f0f2f5; border-color: #c3cad3; }
-.badge-depusa { background: #e8f1fb; border-color: #a9c7ea; }
-.badge-in_evaluare { background: #fff6e0; border-color: #f0cf7a; }
-.badge-clarificari_solicitate { background: #fdeeda; border-color: #eeb46d; }
-.badge-aprobata { background: #e7f6ec; border-color: #9fd8b3; }
-.badge-respinsa { background: #fdecea; border-color: #f4b4ae; }
+/* Insigne de stare: dreptunghiuri cu majuscule */
+.badge {
+  display: inline-block; padding: 0.2rem 0.55rem; border: 1px solid var(--ink); background: var(--paper); color: var(--ink);
+  font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; white-space: nowrap;
+}
+.badge-in_evaluare, .badge-clarificari_solicitate { background: repeating-linear-gradient(115deg, #fff 0 6px, #ececec 6px 9px); }
+.badge-aprobata { background: var(--teal); }
+.badge-respinsa { background: var(--ink); color: #fff; }
 
-.pagination { display: flex; align-items: center; justify-content: center; gap: 1rem; margin: 1rem 0; }
-.facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.35rem 1rem; margin: 0; }
-.facts dt { font-weight: 600; }
+.pagination { display: flex; align-items: center; justify-content: center; gap: 1rem; margin: 1.5rem 0; }
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.45rem 1rem; margin: 0; }
+.facts dt { font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.8rem; color: var(--muted); padding-top: 0.15rem; }
 .facts dd { margin: 0; }
 .pre { white-space: pre-wrap; }
-blockquote { margin: 0.25rem 0 0.75rem; padding-left: 0.75rem; border-left: 3px solid var(--line); }
+blockquote { margin: 0.25rem 0 0.75rem; padding-left: 0.75rem; border-left: 3px solid var(--teal); }
 
-/* Telefon: tabelele devin carduri, perechile etichetă–valoare trec una sub alta. */
+/* Telefon: antet compact pe 2 rânduri, butoane pe toată lățimea, tabelele devin carduri. */
 @media (max-width: 640px) {
-  .site-header { padding: 0.75rem 1rem; }
-  .user-box { margin-left: 0; width: 100%; justify-content: space-between; }
-  .facts { grid-template-columns: 1fr; }
-  .facts dd { margin-bottom: 0.5rem; }
+  /* Rândul 1: logo + deconectare; rândul 2: meniul ca file egale */
+  .site-header { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0.75rem 0.5rem; padding: 0.8rem 1rem 0.9rem; }
+  .brand strong { font-size: 1.3rem; }
+  .brand span { font-size: 0.66rem; letter-spacing: 0.16em; }
+  .user-box { grid-column: 2; grid-row: 1; margin: 0; flex-direction: column; align-items: flex-end; gap: 0.3rem; }
+  .user-box span { font-size: 0.72rem; text-align: right; line-height: 1.2; max-width: 9.5rem; }
+  .site-header button.secondary { min-height: 36px; padding: 0.35rem 0.7rem; font-size: 0.7rem; }
+  .site-header nav { grid-column: 1 / -1; }
+  .site-header nav ul { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0; border: 1px solid #3a3a3a; }
+  .site-header nav li + li { border-left: 1px solid #3a3a3a; }
+  .site-header nav a { text-align: center; padding: 0.75rem 0.4rem; font-size: 0.72rem; letter-spacing: 0.08em; }
+
+  main { margin-top: 2rem; padding: 0 0.9rem; }
+  main.login { margin-top: 2.5rem; }
+  h1 { font-size: 1.9rem; }
+  .card { padding: 1.1rem; margin-right: 4px; box-shadow: 4px 4px 0 var(--teal); }
+
+  /* Butoanele principale ocupă tot rândul: ușor de apăsat cu degetul */
+  main .card button, main .card .button, .page-title .button { display: block; width: 100%; text-align: center; }
+  .page-title { flex-direction: column; align-items: stretch; }
+  .page-title > .badge { align-self: flex-start; }
+
+  .facts { grid-template-columns: 1fr; gap: 0.1rem; }
+  .facts dd { margin-bottom: 0.7rem; }
+
+  table.requests, table.timeline { border: none; box-shadow: none; background: transparent; }
   table.requests thead, table.timeline thead { display: none; }
-  table.requests tr, table.timeline tr { display: block; border: 1px solid var(--line); border-radius: 6px; margin-bottom: 0.75rem; }
-  table.requests td, table.timeline td { display: flex; gap: 0.5rem; border-bottom: none; padding: 0.25rem 0.75rem; }
-  table.requests td::before, table.timeline td::before { content: attr(data-label); font-weight: 600; min-width: 6.5rem; }
-  .pagination { flex-wrap: wrap; }
+  table.requests tr, table.timeline tr { display: block; background: var(--paper); border: 1px solid var(--ink); margin: 0 4px 0.9rem 0; }
+  table.requests tr { box-shadow: 4px 4px 0 var(--teal); }
+  table.requests td, table.timeline td { display: flex; gap: 0.5rem; border-bottom: none; padding: 0.3rem 0.75rem; }
+  table.timeline td { padding: 0.2rem 0.7rem; font-size: 0.9rem; }
+  table.requests td:first-child, table.timeline td:first-child { padding-top: 0.6rem; }
+  table.requests td:last-child, table.timeline td:last-child { padding-bottom: 0.6rem; }
+  table.requests td::before, table.timeline td::before {
+    content: attr(data-label); flex: 0 0 6rem; font-weight: 600; font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; font-size: 0.7rem;
+    text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); padding-top: 0.2rem;
+  }
+  table.timeline td::before { flex-basis: 5.2rem; }
+  tbody tr:hover td { background: transparent; }
+
+  .pagination { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+  .pagination > span { grid-column: 1 / -1; grid-row: 1; text-align: center; }
+  .pagination button { width: 100%; margin: 0; padding: 0.6rem 0.4rem; font-size: 0.72rem; }
 }
