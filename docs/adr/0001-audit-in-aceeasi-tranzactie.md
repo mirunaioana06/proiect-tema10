@@ -1,6 +1,6 @@
 # ADR 0001 – Auditul se scrie în aceeași tranzacție cu schimbarea de stare
 
-- Stare: **Acceptat (M2)**, reconfirmat la M3: experimentul a fost rulat din nou în suita finală (195/195), iar cronologia a fost verificată și prin interfață (E2E).
+- Stare: **Acceptat (M2)**, reconfirmat la M3: experimentul a fost rulat din nou în suita finală (195/195 la starea primită, 201/201 după remedierea SEC din 2026-12-15), iar cronologia a fost verificată și prin interfață (E2E).
 - Pachet: AUD
 
 ## Problema
@@ -24,7 +24,7 @@ Testele sunt în `server/__tests__/aud/audit.test.js`:
 2. **„experiment ADR: fără tranzacție comună…”.** Același tip de eroare, dar cu varianta B.
 3. **„același eșec la repartizare anulează și repartizarea”.**
 
-## Rezultat (rulare reală, `npm test`: 179/179 la M2, 195/195 la M3)
+## Rezultat (rulare reală, `npm test`: 179/179 la M2, 195/195 la M3, 201/201 la rularea finală)
 | Varianta | Răspuns HTTP | Starea după | Decizii după | Evenimente după |
 |---|---|---|---|---|
 | A (aleasă) | 500 `INTERNAL`, mesaj generic | **neschimbată** (`IN_EVALUARE`, `DECIZIE_FINALA`) | **neschimbat** (1) | **neschimbat** |

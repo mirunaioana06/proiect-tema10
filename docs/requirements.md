@@ -78,7 +78,7 @@ Ordinea verificărilor în `checkTransition` (`server/src/domain/workflow.js`): 
 Reguli suplimentare:
 - Starea și rolul **nu** se acceptă din formular. Serverul calculează starea următoare din tabel; rolul vine din sesiune.
 - Câmpul `stage` trimis la decizie protejează la **retrimitere**. Dacă aprobarea etapei 1 este retrimisă după ce cererea a trecut la etapa 2, `stage` nu mai corespunde și serverul răspunde 409. Constrângerea `UNIQUE(requestId, stage)` pe tabela `decisions` oprește în baza de date o a doua decizie pe aceeași etapă.
-- După aprobarea finală, serverul încearcă să calculeze prima zi lucrătoare de ridicare. Dacă serviciul extern nu răspunde, aprobarea rămâne valabilă și data sugerată rămâne goală. **Se implementează în M3**: coloana `suggestedPickupDate` există, dar rămâne `null` în M2.
+- După aprobarea finală, serverul calculează prima zi lucrătoare de ridicare (Nager.Date, după `COMMIT`). Dacă serviciul extern nu răspunde, aprobarea rămâne valabilă, `suggestedPickupDate` rămâne gol, iar interfața afișează „Estimarea datei de ridicare este momentan indisponibilă.” (implementat în M3, detalii în `architecture.md` §6).
 
 ### 3.2 Invariante critice (protejate pe server și în baza de date)
 
@@ -131,3 +131,51 @@ Testele care demonstrează fiecare invariantă: `docs/testing.md`, secțiunea �
 - **AC4.1** Dat fiind un utilizator autentificat, când cere `?status=IN_EVALUARE&sort=-createdAt&limit=10&offset=10`, atunci primește cel mult 10 cereri vizibile lui, cu starea cerută, ordonate descrescător după dată, și `total` corect pentru drepturile lui.
 - **AC4.2** Dați fiind parametri invalizi (`limit=1000`, `status=X`, `sort=parola`), când sunt trimiși, atunci serverul răspunde 400 cu detalii.
 - **AC4.3** În interfață, utilizatorul vede un indicator de încărcare, mesajul „Nu există cereri” pentru o listă goală și un mesaj de eroare dacă serverul nu răspunde.
+
+## 5. Trasabilitate: flux → criterii de acceptare → dovezi (M3)
+
+Legendă: **U** = unitar (`unit/workflow.test.js`), **I** = integrare API (`__tests__/…`), **S** = securitate (`security/authorization.test.js`), **A** = AUD (`aud/audit.test.js`), **E2E** = `server/e2e/flow.e2e.test.js`, **M** = verificare pe instanța pornită. Toate testele de mai jos au trecut la 2026-12-15 (rularea finală: 201/201 backend, 3/3 E2E).
+
+### F1 – Solicitantul (cont demo `solicitant1`)
+
+| Criteriu | Dovadă automată | Ecran SPA |
+|---|---|---|
+| AC1.1 login, cookie, lista proprie | I `auth` › „login corect: cookie httpOnly…”; I `list` › „filtru + sortare + paginare combinate pentru un solicitant”; E2E (toate cele 3 teste încep cu login prin formular) | `/autentificare` → `/` |
+| AC1.2 ciornă nouă | I `flow` › „solicitantul creează o ciornă”; E2E › flux complet (pasul 1) | `/cereri/noua` |
+| AC1.3 PDF acceptat, `.exe` / 3 MB refuzat, nimic salvat | I `attachments` › „PDF valid…”, tipuri interzise și semnătură falsă, „fișier peste 2 MB → 413, nimic salvat”; E2E › flux complet (încarcă un PDF) | detaliu → „Încarcă documentul” |
+| AC1.4 depunere fără atașament refuzată | I `flow` › „nu poate depune fără atașament”, „depunerea cu detalii prea scurte și fără atașament → 422…” | detaliu → „Depune cererea” |
+| AC1.5 depunere → Depusă, editare blocată | I `flow` › „atașează un PDF și depune: Ciornă → Depusă…”; I `attachments` › „după depunere nu se mai pot atașa fișiere (409)”; E2E › flux complet | detaliu |
+| AC1.6 răspuns la clarificări → aceeași etapă | I `flow` › „solicitantul răspunde: revine În evaluare la ACEEAȘI etapă…”; E2E › flux complet (verifică „Etapa 1 – Verificarea documentelor”) | detaliu → „Trimite răspunsul” |
+| AC1.7 decizia, motivarea, etapa, data de ridicare | I `flow` › „solicitantul vede decizia motivată pe ambele etape”; I `holidays` › „serviciul răspunde: data sugerată…”, „serviciul e căzut: aprobarea rămâne…”; E2E › flux complet (după reîncărcare, ambele motivări + mesajul de estimare indisponibilă) și › respingere | detaliu |
+| AC1.8 cererea/fișierul altcuiva → 404 | S › S1, S2, S3, S4, S5; M `check:idor`; verificare în browser `/cereri/9` ca `solicitant1` (SEC.md §4) | mesajul „Elementul nu există sau nu aveți acces la el.” |
+
+### F2 – Administratorul (cont demo `admin`)
+
+| Criteriu | Dovadă automată | Ecran SPA |
+|---|---|---|
+| AC2.1 repartizare → În evaluare, cu audit | I `flow` › „administratorul repartizează evaluatorul 1…”; A › „același eșec la repartizare anulează și repartizarea”; E2E › flux complet (pașii 2 și 5) | detaliu → „Repartizează” |
+| AC2.2 repartizarea unui ne-evaluator → 422 | S › „nu poate repartiza un utilizator care nu e evaluator (422) și nici de două ori (409)” | — (lista din UI conține doar evaluatori) |
+| AC2.3 cronologie completă, în ordine | A › „evenimentele sunt în ordine stabilă…”, „fiecare eveniment are actor, moment…”; I `flow` › „istoricul conține fiecare pas…”; E2E › flux complet (9 evenimente, în ordine) | detaliu → „Jurnal de audit” |
+| AC2.4 adminul nu decide → 403 | S › S8; U › „administratorul nu poate decide” | panoul de decizie nu apare pentru admin |
+| AC2.5 raport pe stări, suma = total | I `list` › „raportul pe stări: toate stările, suma = total”; E2E › navigare directă la `/raport` | `/raport` |
+| AC2.6 jurnalul nu se poate modifica | A › „nu există rute de modificare…”, „modelul refuză update și destroy…”, „chiar și SQL direct este refuzat…” | — |
+
+### F3 – Evaluatorul (conturi demo `evaluator1`, `evaluator2`)
+
+| Criteriu | Dovadă automată | Ecran SPA |
+|---|---|---|
+| AC3.1 vede doar cererile repartizate, total corect | S › „evaluatorul vede în listă doar cererile la care e repartizat…”; I `list` › „evaluatorul vede mai puțin decât totalul…” | `/` |
+| AC3.2 clarificări → Clarificări solicitate | I `flow` › „evaluatorul 1 cere clarificări”; E2E › flux complet (pasul 3) | detaliu → „Solicită clarificări” |
+| AC3.3 aprobarea etapei 1 → etapa finală, Depusă; vechiul evaluator refuzat | I `flow` › „aprobarea etapei 1 duce la etapa finală…”, „vechiul evaluator nu poate decide etapa finală”; S › S7; E2E › flux complet (A nu mai vede „Aprobă final cererea”) | detaliu → „Aprobă etapa 1” |
+| AC3.4 aprobarea finală → Aprobată | I `flow` › „repartizare pentru etapa 2 și aprobare finală”; E2E › flux complet (pasul 6) | detaliu → „Aprobă final cererea” |
+| AC3.5 motivare < 10 caractere → 422, nimic schimbat | U (date de intrare); E2E › respingere (eroarea „Motivarea trebuie să aibă cel puțin 10 caractere”, starea rămâne „În evaluare”) | mesaj de eroare în pagină |
+| AC3.6 evaluator nedesemnat → 403/404, nimic schimbat | S › S6, S7; U › „evaluatorul nerepartizat nu poate decide” | — |
+| AC3.7 retrimitere → 409, o singură decizie | S › „retrimiterea secvențială: 409…”, „cinci trimiteri simultane (dublu-clic): exact una reușește”, „constrângerea UNIQUE…” | butoanele sunt dezactivate cât timp cererea e în curs |
+
+### F4 – Listare (transversal)
+
+| Criteriu | Dovadă automată |
+|---|---|
+| AC4.1 filtru + sortare + paginare + total pe drepturi | I `list` › „paginare”, „filtrare și sortare”, „totalurile respectă drepturile” |
+| AC4.2 parametri invalizi → 400 | I `list` › „parametri invalizi → 400” |
+| AC4.3 încărcare / listă goală / eroare în UI | **doar manual** (vezi `demo-script.md`); niciun test automat nu oprește serverul în timpul E2E |
