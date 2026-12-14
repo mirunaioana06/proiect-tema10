@@ -2,6 +2,7 @@ node_modules/
 .env
 server/data/
 server/uploads/
+server/uploads-zap/
 client/dist/
 coverage/
 *.log
